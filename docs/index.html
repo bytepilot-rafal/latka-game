@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261128-163704';
+  window.BUILD = '20261128-164137';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -7281,7 +7281,7 @@ const TXT = {
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
     h_gap: 'Przerwa w torze — skacz!', h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
-    hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
+    cueJump: '▲ SKACZ', cueDuck: '▼ SCHYL SIĘ', hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
     k_place: 'Kopalnia', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Na powierzchni!', winX: (t, b, s) => `Wózek wystrzelił ze zbocza prosto w stóg siana w ogrodzie dziadka Lesława. Czas: ${t} · kości: ${b}. ${s}`,
     loseT: 'Koniec jazdy…', loseX: (m) => `Wózek utknął ${m} m przed wyjściem. Dziadek Lesław zejdzie z latarką — spróbuj jeszcze raz!`,
@@ -7294,7 +7294,7 @@ const TXT = {
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
     h_gap: 'A gap in the track — jump!', h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
-    hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
+    cueJump: '▲ JUMP', cueDuck: '▼ DUCK', hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
     k_place: 'The mine', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Out in the open!', winX: (t, b, s) => `The cart shot out of the hillside straight into the haystack in grandpa Lesław's garden. Time: ${t} · bones: ${b}. ${s}`,
     loseT: 'End of the ride…', loseX: (m) => `The cart is stuck ${m} m short of the exit. Grandpa Lesław will come down with a torch — try again!`,
@@ -7450,9 +7450,13 @@ function buildMine() {
       const mpu = new THREE.InstancedMesh(pud, new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.04, metalness: 0.6 }), lpu.length); lpu.forEach(([s2, sd, r2, q], i) => { dummy.position.set(px(s2, 0) + sd * (2.0 + q * 0.3), py(s2, 0) - 0.365, -s2); dummy.rotation.set(0, q * 6, 0); dummy.scale.set(r2 * 1.5, 1, r2); dummy.updateMatrix(); mpu.setMatrixAt(i, dummy.matrix); }); mpu.frustumCulled = false; scene.add(mpu); }
     // hazards you can see
     const Bb = new Builder(5); Bb.box(4.3, 0.34, 0.3, 0, 1.52, 0, 0x6b4a2e); for (let k = -4; k <= 4; k++) Bb.box(0.24, 0.345, 0.31, k * 0.48, 1.518, 0, k % 2 ? 0xf2c21c : 0x1a1a1a); for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.16, 1.7, 0.16); g.rotateZ(sx * 0.5); Bb.add(g, 0x5a4230, sx * 1.75, 2.2, 0); }
-    const Br = new Builder(6); for (let k = 0; k < 7; k++) Br.blob(0.24 + Rh2(k) * 0.2, (Rh2(k + 3) - 0.5) * 0.9, 0.2 + Rh2(k + 7) * 0.25, (Rh2(k + 11) - 0.5) * 0.5, 0x6f665e, 0.8);
+    const Br = new Builder(6); for (let k = 0; k < 11; k++) Br.blob(0.26 + Rh2(k) * 0.26, (Rh2(k + 3) - 0.5) * 1.25, 0.22 + Rh2(k + 7) * 0.42, (Rh2(k + 11) - 0.5) * 0.7, k % 4 === 0 ? 0xd9c9a2 : 0xb3a999, 0.8); for (const sx of [-1, 1]) Br.cyl(0.03, 0.035, 0.75, sx * 0.95, -0.05, 0, 0x7a5a3a, 5);
     for (const [type, geo] of [['beam', Bb.mesh().geometry], ['rock', Br.mesh().geometry]]) { const a = obs.filter((o) => o.type === type), m = new THREE.InstancedMesh(geo, worldMat, a.length); a.forEach((o, i) => { P3(o.s, o.br, dummy.position); dummy.rotation.set(0, -Math.atan(dxAt(o.s, o.br)), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.frustumCulled = false; scene.add(m); }
-    const redM = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.5, 0.3) }); for (const g2 of GAPS) for (const e of [g2.s - 0.4, g2.s + g2.len + 0.4]) for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), redM); m.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.5, -e); scene.add(m); const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), wood); st.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.2, -e); scene.add(st); }
+    const redM = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.5, 0.3) });
+    { const rocks = obs.filter((o) => o.type === 'rock'), lampG = new THREE.SphereGeometry(0.085, 8, 6), ml2 = new THREE.InstancedMesh(lampG, redM, rocks.length * 2), plate = new THREE.CircleGeometry(0.34, 3).rotateZ(Math.PI / 2), mp3 = new THREE.InstancedMesh(plate, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 0.2), side: THREE.DoubleSide }), rocks.length), bang = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.3), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.DoubleSide }), rocks.length), stake = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), wood, rocks.length);
+      rocks.forEach((o, i) => { const hd = Math.atan(dxAt(o.s, o.br)), cs = Math.cos(hd), sn = Math.sin(hd); for (const sd of [-1, 1]) { dummy.position.set(px(o.s, o.br) + sd * 0.95 * cs, py(o.s, o.br) + 0.78, -o.s + sd * 0.95 * sn); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); ml2.setMatrixAt(i * 2 + (sd > 0 ? 1 : 0), dummy.matrix); glow.push({ x: dummy.position.x, y: dummy.position.y + 0.3, z: dummy.position.z, c: [4, 0.7, 0.4], lamp: true }); }
+        const sb = o.s - 9, hb = Math.atan(dxAt(sb, o.br)); for (const [mesh, dy, dz] of [[stake, 0.55, 0], [mp3, 1.42, 0.03], [bang, 1.4, 0.04]]) { dummy.position.set(px(sb, o.br) + 1.35 * Math.cos(hb), py(sb, o.br) + dy, -sb + 1.35 * Math.sin(hb) + dz); dummy.rotation.set(0, -hb, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); } });
+      for (const m of [ml2, mp3, bang, stake]) { m.frustumCulled = false; scene.add(m); } } for (const g2 of GAPS) for (const e of [g2.s - 0.4, g2.s + g2.len + 0.4]) for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), redM); m.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.5, -e); scene.add(m); const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), wood); st.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.2, -e); scene.add(st); }
     // switch signs
     FORKS.forEach((f, i) => { const s = f.a - 6, left = f.off < 0, tx = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#6b4a2e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffe9a8'; c.font = 'bold 60px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(left ? '←  ↑' : '↑  →', w / 2, h / 2 + 4); }, 1, 1), m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.56), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(px(s, 0) + (left ? -1.5 : 1.5), py(s, 0) + 2.2, -s); scene.add(m); void i; }); }
   // ---- bones along the rails: plain ones, high ones over the gaps and the rocks, low ones under the beams
@@ -7482,12 +7486,35 @@ function buildMine() {
     for (let k = 0; k < 4; k++) { const hx = x - 1.6 + k * 1.1, hz = 5.2 + (k % 2) * 2.3; B.cyl(0.008, 0.008, 0.5, hx, y + Hc - 0.62, hz, 0x2a2420, 4); for (let j = 0; j < 6; j++) B.blob(0.07, hx + (Rc() - 0.5) * 0.08, y + Hc - 0.66 - j * 0.1, hz + (Rc() - 0.5) * 0.08, k % 2 ? 0xd9c9a8 : 0xb98a4a, 1); }      // strings of garlic and onions
     B.box(1.7, 0.08, 0.6, x - 3.2, y + 0.85, 4.2 + 3.9, oak); for (const o of [-0.75, 0.75]) B.box(0.08, 0.85, 0.5, x - 3.2 + o, y, 8.1, oak); B.cyl(0.16, 0.2, 0.42, x - 3.5, y + 0.93, 8.1, 0x8d9096, 10); B.box(0.5, 0.06, 0.1, x - 2.9, y + 0.93, 8.05, 0x55585e);      // a bench with a milk churn and a plane
     B.cyl(0.006, 0.006, 0.55, x, y + Hc - 0.7, 4, 0x1a1a1a, 4);
+    // firewood stacked against the back wall, ends out
+    for (let row = 0; row < 5; row++) for (let k = 0; k < 9 - (row % 2); k++) { const g2 = new THREE.CylinderGeometry(0.1, 0.1, 0.55, 7); g2.rotateX(Math.PI / 2); B.add(g2, [0x8a6a44, 0x9a7850, 0x7a5a3a][(row + k) % 3], x + 0.5 + k * 0.21 + (row % 2) * 0.105, y + 0.1 + row * 0.19, Z1 - 0.3); const e2 = new THREE.CylinderGeometry(0.08, 0.08, 0.01, 7); e2.rotateX(Math.PI / 2); B.add(e2, 0xd9c29a, x + 0.5 + k * 0.21 + (row % 2) * 0.105, y + 0.1 + row * 0.19, Z1 - 0.58); }
+    // a wine rack on the right wall: a lattice with the bottoms of the bottles showing
+    { const rx = x + W - 0.22, rz = 4.4; B.box(0.36, 1.7, 1.9, rx, y, rz + 0.95, oak); for (let r2 = 0; r2 < 5; r2++) for (let k = 0; k < 6; k++) { const g2 = new THREE.CylinderGeometry(0.075, 0.075, 0.3, 9); g2.rotateZ(Math.PI / 2); if (Rc() < 0.8) B.add(g2, Rc() < 0.5 ? 0x1f3a26 : 0x3a2418, rx - 0.12, y + 0.2 + r2 * 0.31, rz + 0.2 + k * 0.3); } }
+    // hams and sausages hanging from the joists
+    for (const [hx, hz, big2] of [[1.4, 6.0, 1], [2.0, 6.5, 0], [1.0, 6.9, 0], [2.4, 5.7, 1]]) { B.cyl(0.006, 0.006, 0.4, x + hx, y + Hc - 0.5, hz, 0x2a2420, 4); if (big2) B.blob(0.2, x + hx, y + Hc - 0.72, hz, 0x9a4a3a, 1.4, 0.8, 0.9); else for (let j = 0; j < 4; j++) B.blob(0.055, x + hx + Math.sin(j * 1.6) * 0.07, y + Hc - 0.56 - j * 0.1, hz, 0x8a3028, 1.5); }
+    // tools on a board over the bench: saw, hammer, pincers, a coil of rope
+    { const bx = x - W + 0.06, bz = 8.1; B.box(0.05, 0.9, 1.8, bx, y + 1.35, bz, pine); B.box(0.03, 0.14, 0.7, bx + 0.04, y + 1.9, bz - 0.35, 0xb8bcc2); B.box(0.035, 0.12, 0.16, bx + 0.04, y + 1.92, bz + 0.05, oak); B.box(0.03, 0.4, 0.04, bx + 0.04, y + 1.55, bz + 0.5, oak); B.box(0.035, 0.09, 0.18, bx + 0.04, y + 1.94, bz + 0.5, 0x55585e); const rp = new THREE.TorusGeometry(0.16, 0.035, 6, 14); rp.rotateY(Math.PI / 2); B.add(rp, 0xc9b27a, bx + 0.06, y + 1.6, bz - 0.2); }
+    // a ladder against the wall, a broom and a bucket by the arch, a wicker basket of eggs on the bench
+    { const lx = x + W - 0.5, lz = 6.5; for (const o of [-0.22, 0.22]) { const g2 = new THREE.BoxGeometry(0.05, 2.9, 0.05); g2.rotateZ(0.2); B.add(g2, pine, lx - 0.25, y + 1.42, lz + o); } for (let k = 0; k < 8; k++) B.box(0.03, 0.03, 0.44, lx - 0.5 + k * 0.066, y + 0.3 + k * 0.33, lz, pine); }
+    { const g2 = new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5); g2.rotateZ(0.16); B.add(g2, pine, x + 3.0, y + 0.8, Z0 + 0.5); B.box(0.3, 0.2, 0.12, x + 3.12, y, Z0 + 0.5, 0xc9a85a); B.cyl(0.19, 0.15, 0.34, x + 2.4, y, Z0 + 0.7, 0x8d9096, 10); }
+    B.cyl(0.2, 0.15, 0.16, x - 3.0, y + 0.93, 8.3, 0xb98a4a, 10); for (let k = 0; k < 6; k++) B.blob(0.05, x - 3.0 + Math.cos(k) * 0.09, y + 1.1, 8.3 + Math.sin(k) * 0.09, 0xf2ead8, 1.25);
+    // keepsakes from the other adventures: Staś's kite and the sledge on the back wall, Piotruś's football, the raft paddle
+    { const kx = x - 0.8, kz = Z1 - 0.06, ky = y + 2.25; const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.62, 0, -0.42, 0.1, 0, 0, -0.5, 0, 0, 0.62, 0, 0, -0.5, 0, 0.42, 0.1, 0], 3)); kg.computeVertexNormals(); B.add(kg, 0xd9302c, kx, ky, kz); B.box(0.03, 1.12, 0.02, kx, ky - 0.5, kz - 0.01, pine); B.box(0.84, 0.03, 0.02, kx, ky + 0.085, kz - 0.01, pine); for (let j = 0; j < 4; j++) B.box(0.14, 0.06, 0.01, kx + Math.sin(j * 1.3) * 0.08, ky - 0.62 - j * 0.14, kz, [0xffd23f, 0x2c62d9][j % 2]);
+      const sx2 = x + 2.2, sy2 = y + 2.1; for (const o of [-0.22, 0.22]) { B.box(1.3, 0.05, 0.05, sx2, sy2 + o, kz - 0.1, oak); } for (let k = 0; k < 5; k++) B.box(0.08, 0.5, 0.03, sx2 - 0.5 + k * 0.25, sy2 - 0.25, kz - 0.14, pine);
+      B.blob(0.22, x - 2.1, y + 0.22, 9.9, 0xf2f2f2, 1); for (let k = 0; k < 5; k++) B.blob(0.07, x - 2.1 + Math.cos(k * 1.26) * 0.15, y + 0.3 + Math.sin(k * 2.1) * 0.1, 9.72, 0x1a1a1a, 0.5);
+      const pg = new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6); pg.rotateZ(-0.15); B.add(pg, pine, x - 4.0, y + 0.86, 11.3); B.box(0.2, 0.42, 0.03, x - 3.87, y + 1.5, 11.3, 0xd9a441); }
+    // bowls for the two travellers, a mouse by the sacks, the buffer stop at the end of the line
+    for (const [bx, col] of [[-0.9, 0xc23b2e], [-0.45, 0x2c62d9]]) { B.cyl(0.14, 0.11, 0.08, x + bx, y, 8.9, col, 10); B.cyl(0.11, 0.11, 0.02, x + bx, y + 0.06, 8.9, 0x6a4a2a, 10); }
+    B.blob(0.07, x + 2.0, y + 0.06, 3.9, 0x7d7a78, 0.8, 0.8, 1.5); B.blob(0.04, x + 2.0, y + 0.08, 3.78, 0x7d7a78, 1); B.box(0.008, 0.008, 0.16, x + 2.0, y + 0.03, 4.08, 0xc9a0a0);
+    for (const sx of [-1, 1]) { const g2 = new THREE.BoxGeometry(0.14, 1.0, 0.14); g2.rotateX(-0.45); B.add(g2, oak, x + sx * 0.5, y + 0.4, 7.7); } B.box(1.5, 0.22, 0.2, x, y + 0.62, 7.45, oak); B.box(1.5, 0.07, 0.03, x, y + 0.7, 7.34, 0xc8372f);
     const m = B.mesh(); m.frustumCulled = false; scene.add(m);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 5, 2.2) })); bulb.position.set(x, y + Hc - 0.74, 4); scene.add(bulb); glow.push({ x, y: y + Hc - 0.9, z: 4, c: [4, 3, 1.6], lamp: true, cellar: true });
     // the little window high in the wall, and the daylight that falls through it
     { const wm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.6, 4.2) })); wm.position.set(x - W + 0.01, y + Hc - 0.55, 6.2); wm.rotation.y = Math.PI / 2; scene.add(wm); for (const o of [-0.3, 0, 0.3]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.03), new THREE.MeshBasicMaterial({ color: 0x15120f })); bar.position.set(x - W + 0.04, y + Hc - 0.55, 6.2 + o); scene.add(bar); }
       const sc2 = document.createElement('canvas'); sc2.width = 8; sc2.height = 128; const sg = sc2.getContext('2d'), gr = sg.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(210,225,255,0.55)'); gr.addColorStop(1, 'rgba(210,225,255,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 8, 128);
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 4.4).translate(0, -2.2, 0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); sh.position.set(x - W + 0.05, y + Hc - 0.3, 6.2); sh.rotation.set(0, Math.PI / 2, 0); sh.rotateX(-0.9); scene.add(sh); glow.push({ x: x - W + 1.6, y: y + 1.2, z: 6.2, c: [2.2, 2.6, 3.4], lamp: true, cellar: true }); }
+    { const cw = document.createElement('canvas'); cw.width = cw.height = 128; const g2 = cw.getContext('2d'); g2.strokeStyle = 'rgba(235,235,240,0.75)'; g2.lineWidth = 1; for (let k = 0; k <= 7; k++) { const a = k / 7 * Math.PI / 2; g2.beginPath(); g2.moveTo(0, 0); g2.lineTo(Math.cos(a) * 128, Math.sin(a) * 128); g2.stroke(); } for (let r2 = 18; r2 < 128; r2 += 17) { g2.beginPath(); for (let k = 0; k <= 7; k++) { const a = k / 7 * Math.PI / 2, rr = r2 * (0.92 + (k % 2) * 0.1); if (k) g2.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else g2.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } g2.stroke(); }
+      const wm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cw), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.55 }); for (const [cx2, cz2, ry, sz] of [[x - W + 0.02, Z1 - 0.02, 0, 1.3], [x + W - 0.02, Z0 + 0.4, Math.PI, 1.1], [x - W + 0.02, Z0 + 0.4, Math.PI / 2, 0.9]]) { const m2 = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz).translate(sz / 2, -sz / 2, 0), wm); m2.position.set(cx2, y + Hc - 0.12, cz2); m2.rotation.y = ry; scene.add(m2); } }      // cobwebs in the corners
     const gp = grandpa(); gp.position.set(x + 2.2, y, 5.6); gp.rotation.y = -2.1; scene.add(gp); G.gpStart = gp; }
   // ---- outside: the hillside with the mouth of the mine, the garden, the haystack, the cottage
   { const yE = trackY(END), xE = cx(END), NX = 44, NZ = 44, pos = [], col = [], ix = [], gH = (x, s) => (s < END ? yE + 5.2 + (END - s) * 0.42 + fbm(x * 0.05, s * 0.05, 3, 4) * 6 : yE - 0.5 - (s - END) * 0.035 + (fbm(x * 0.04, s * 0.04, 3, 6) - 0.5) * 1.6 * sm(END + 4, END + 30, s));
@@ -7588,11 +7615,11 @@ function startGame() {
   audio.start(); G.mode = 'play'; G.v = 3; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1; if (tiltEl) tiltEl.style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p0')); hint('h_start'); } }, 600); audio.bark(); dog.bark(); setTimeout(() => audio.meow(), 500);
 }
-function toTitle() { reset(); G.mode = 'title'; $('end').classList.add('hidden'); $('title').classList.remove('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0; }
+function toTitle() { if (G.cue) { G.cue.style.opacity = 0; G.cueK = ''; } reset(); G.mode = 'title'; $('end').classList.add('hidden'); $('title').classList.remove('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0; }
 function finish(win) {
   const stars = win ? (G.lives === 3 && G.time < 125 ? '★★★' : G.lives >= 2 ? '★★☆' : '★☆☆') : '';
   $('endTitle').textContent = T(win ? 'winT' : 'loseT'); $('endText').textContent = win ? T('winX', clock(G.time), G.bones, stars) : T('loseX', Math.max(0, Math.round(END - G.s)));
-  $('end').classList.remove('hidden'); $('menu').style.display = ''; for (const id of ['rTop', 'rLives', 'rMila', 'hint', 'pick']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0;
+  $('end').classList.remove('hidden'); $('menu').style.display = ''; for (const id of ['rTop', 'rLives', 'rMila', 'hint', 'pick']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0; if (G.cue) G.cue.style.opacity = 0;
 }
 function hurt(text) {
   G.lives--; G.inv = 1.9; G.shake = 0.8; G.v = Math.min(G.v, 7); G.tilt = 0; G.tiltT = 0; buzz(150); pick(T(text));
@@ -7622,6 +7649,7 @@ function stepRide(dt) {
     if (G.inv > 0 || G.noHit) continue;
     if (o.type === 'gap') { if (G.s > o.s + 0.35 && G.s < o.s + o.len - 0.35 && G.jy <= 0.02) { hurt('fell'); G.s = o.s + o.len + 2.5; G.jy = 0; G.vy = 0; } }
     else if (prevS < o.s && G.s >= o.s) { if (o.type === 'beam' ? G.duck < 0.6 || G.jy > 0.25 : G.jy < 0.42) hurt('hit'); } }
+  { let cue = ''; for (const o of obs) { if (o.br !== G.br || o.s <= G.s || o.s > G.s + 40) continue; const d = o.s - G.s; if (d < G.v * 1.25 + 2) cue = o.type === 'beam' ? 'cueDuck' : 'cueJump'; break; } if (cue !== G.cueK) { G.cueK = cue; if (cue) { G.cue.textContent = T(cue); G.cue.style.background = cue === 'cueDuck' ? '#7fd0ff' : '#ffc93c'; } G.cue.style.opacity = cue ? 1 : 0; } }
   // ---- bones
   const hy = G.jy + 0.95 - G.duck * 0.2; for (const it of items) { if (it.got || it.br !== G.br || it.s < G.s - 2 || it.s > G.s + 2) continue; if (Math.abs(it.s - G.s) < 1.1 && Math.abs(it.h - hy) < 0.85) { it.got = true; P3(it.s, it.br); gotBone(tmpV.x, tmpV.y + it.h, tmpV.z); } }
   // ---- places
@@ -7729,6 +7757,7 @@ async function boot() {
   pAdd = new Particles(600, true); pAlpha = new Particles(700, false); scene.add(pAdd.mesh, pAlpha.mesh);
   $('rCat').textContent = '🌳'; $('rCat').style.left = '100%';
   tiltEl = document.createElement('div'); tiltEl.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);width:190px;height:8px;border-radius:5px;background:rgba(10,10,14,.55);border:1px solid rgba(255,255,255,.28);opacity:0;transition:opacity .4s;z-index:3;pointer-events:none';
+  G.cue = document.createElement('div'); G.cue.style.cssText = 'position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 16px;border-radius:999px;font:700 clamp(15px,2.2vw,21px)/1 system-ui,sans-serif;letter-spacing:.08em;color:#1a1408;background:#ffc93c;box-shadow:0 0 22px rgba(255,190,60,.55);opacity:0;transition:opacity .12s;z-index:3;pointer-events:none'; document.body.appendChild(G.cue);
   tiltEl.innerHTML = '<i style="position:absolute;top:-4px;left:50%;width:10px;height:14px;margin-left:-5px;border-radius:3px;background:#e9f2ff;transition:left .08s linear"></i><b style="position:absolute;left:50%;top:-2px;width:1px;height:10px;background:rgba(255,255,255,.5)"></b>'; document.body.appendChild(tiltEl);
   reset(); G.mode = 'title'; applyLang();
   $('start').addEventListener('click', startGame);
