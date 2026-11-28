@@ -25,7 +25,7 @@ const TXT = {
   pl: {
     over: 'Poziom 6', title: 'Zima nad Narwią', start: 'Zjeżdżamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętej Narwi biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
-    keys: 'A / D lub ← → — skręt · Spacja — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
+    keys: 'A / D lub ← → — skręt · Spacja, W lub ↑ — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
     keys_t: 'Lewy kciuk — skręt (na lodzie: kierunek biegu) · łapa — podskok · „Stop" — hamulec',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do ogniska: ${m} m`, brake: 'Stop',
     h_start: 'Sanki same nabierają prędkości. Skręcaj, a przed zakrętem przyhamuj.', h_log: 'Kłoda w poprzek — podskocz!', h_ramp: 'Skocznia! W locie: ← → obrót, ↑ ↓ salto. Wyląduj prosto — seria udanych skoków mnoży punkty stylu.', h_aval: 'LAWINA! Nie hamuj — uciekaj!', h_bridge: 'Kładka nad strumieniem — trzymaj się środka.', h_fight: 'Bitwa na śnieżki! Omijaj kule — trafienie zasypuje ekran.', h_fork: 'Rozwidlenie! Szeroka droga jest łatwa, wąski skrót przez las — szybszy i pełen kości.', h_jump: 'W prawo zjazd na WIELKĄ SKOCZNIĘ! Nie hamuj na rozbiegu, a w locie kręć obroty i salta.', signJ: 'SKOCZNIA', h_chute: 'Lodowa rynna! Sanki pędzą i prawie nie skręcają.', h_deer: 'Sarny przebiegają przez trasę — przyhamuj!', h_crack: 'Lód pęka za Łatką! Biegnij i nie zatrzymuj się!',
@@ -39,7 +39,7 @@ const TXT = {
   en: {
     over: 'Level 6', title: 'Winter on the Narew', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Narew to the bonfire. Paws slip on the ice — brake and turn early!',
-    keys: 'A / D or ← → — steer · Space — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
+    keys: 'A / D or ← → — steer · Space, W or ↑ — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
     keys_t: 'Left thumb — steer (on the ice: where to run) · paw — hop · "Stop" — brake',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the bonfire: ${m} m`, brake: 'Stop',
     h_start: 'The sledge picks up speed by itself. Steer, and brake before the bends.', h_log: 'A log across the run — hop!', h_ramp: 'A kicker! In the air: ← → spin, ↑ ↓ flip. Land straight — a run of clean jumps multiplies the style points.', h_aval: 'AVALANCHE! Do not brake — run!', h_bridge: 'A footbridge over the stream — keep to the middle.', h_fight: 'Snowball fight! Dodge them — a hit snows up the screen.', h_fork: 'A fork! The wide way is easy, the narrow shortcut through the trees is faster and full of bones.', h_jump: 'To the right: the BIG JUMP! Do not brake on the run-up, and spin and flip in the air.', signJ: 'SKOCZNIA', h_chute: 'The ice chute! The sledge flies and hardly steers.', h_deer: 'Deer are crossing the run — brake!', h_crack: 'The ice is breaking behind Łatka! Run and do not stop!',
@@ -522,6 +522,9 @@ function hop() {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
   if (e.code === 'Space') { if (G.mode === 'title') startGame(); else hop(); e.preventDefault(); }
+  // W / ↑ hop too, as on the other levels – but only on the hill (on the ice they mean "run forward"), and not on the run-up
+  // to a kicker or the big jump, where ↑ is being pressed for a flip and a hop would throw the trick away
+  if ((e.code === 'ArrowUp' || e.code === 'KeyW') && G.mode === 'play' && G.phase === 'sled' && !RAMPS.some((r) => G.s > r.s - 24 && G.s < r.s + 3) && !(G.inShort && G.s > JUMP - JLEN - 16 && G.s < JUMP + 3)) hop();
   if (e.code === 'Enter' && G.mode === 'title') startGame();
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
@@ -921,7 +924,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__sled = { get sled() { return sled; }, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
+  window.__sled = { get sled() { return sled; }, RAMPS, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, phase: G.phase, s: +prog().toFixed(0), u: +G.u.toFixed(1), v: +G.v.toFixed(1), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
