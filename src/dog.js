@@ -170,7 +170,8 @@ export function buildDog(tex, opt = {}) {
     const wag = Math.sin(A.t * (7 + happy * 9)) * (0.18 + 0.55 * happy);
     tail.forEach((g, i) => { g.rotation.z = wag * (0.5 + i * 0.25); g.rotation.x = i === 0 ? -1.05 + run * 0.55 - sit * 0.3 : 0.16 - run * 0.1; });
     // ears
-    ears.forEach(({ piv, s: sd }) => { piv.rotation.x = -run * 0.5 - Math.abs(Math.sin(A.phase)) * 0.25 * amp; piv.rotation.z = sd * (run * 0.55 + (air ? 0.6 : 0) + Math.sin(A.t * 3 + sd) * 0.03); });
+    const wd = s.wind || 0, fl = Math.max(run, Math.min(1, wd));                  // wind (level 7): the ears stream back and flutter even though she is sitting
+    ears.forEach(({ piv, s: sd }) => { piv.rotation.x = -fl * 0.5 - wd * 0.3 - Math.abs(Math.sin(A.phase)) * 0.25 * amp + Math.sin(A.t * 27 + sd * 2) * 0.13 * wd; piv.rotation.z = sd * (fl * 0.55 + (air ? 0.6 : 0) + Math.sin(A.t * 3 + sd) * 0.03 + Math.sin(A.t * 21 + sd) * 0.1 * wd); });
     // head
     A.bark = Math.max(0, A.bark - dt * 4);
     A.lookY += ((s.lookY || 0) - A.lookY) * Math.min(1, dt * 5);

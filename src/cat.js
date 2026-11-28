@@ -47,13 +47,14 @@ export function buildCat(opt = {}) {
     c.lerp(white, w);
   });
   head.add(mesh(hg));
+  const ears = [];
   for (const s of [-1, 1]) {
     head.add(ball(0.026, (x, y, z, c) => c.copy(white), s * 0.019, -0.022, 0.062, 1, 0.85, 1));        // whisker pads
     head.add(ball(0.0145, null, s * 0.033, 0.012, 0.062, 1, 1, 0.7, eyeM));
     head.add(ball(0.0075, null, s * 0.034, 0.012, 0.071, 0.45, 1.25, 0.6, blackM));
     const eg = new THREE.ConeGeometry(0.034, 0.062, 4); eg.rotateY(Math.PI / 4); eg.scale(1, 1, 0.55);
     paint(eg, (x, y, z, c) => c.copy(z > 0.004 ? pink : gray).lerp(dark, z > 0.004 ? 0 : 0.25));
-    const e = mesh(eg); e.position.set(s * 0.045, 0.078, -0.004); e.rotation.set(-0.12, 0, -s * 0.3); head.add(e);
+    const e = mesh(eg); e.position.set(s * 0.045, 0.078, -0.004); e.rotation.set(-0.12, 0, -s * 0.3); head.add(e); ears.push(e);
   }
   head.add(ball(0.019, (x, y, z, c) => c.copy(white), 0, -0.042, 0.048, 1, 0.8, 1));                    // chin
   head.add(ball(0.0075, (x, y, z, c) => c.copy(pink), 0, -0.008, 0.079, 1.3, 0.9, 0.8));                // nose
@@ -105,7 +106,9 @@ export function buildCat(opt = {}) {
     body.rotation.x += (pitch - body.rotation.x) * Math.min(1, dt * 14);
     head.rotation.x = sit * 0.7 - pitch * 0.5 + cr * 0.2; head.rotation.y = (s.lookY || 0) + (sit > 0.5 ? Math.sin(A.t * 0.6) * 0.25 : 0);
     const up = lerp(-0.35, -1.25, run) + sit * 0.5;                                // tail up when calm, streaming behind at speed
-    tail.forEach((g, i) => { g.rotation.x = i === 0 ? up : lerp(0.2, -0.06, run) + Math.sin(A.t * 3 + i) * 0.03; g.rotation.z = Math.sin(A.t * (sit > 0.5 ? 2 : 7) + i * 0.6) * (0.07 + 0.05 * i) * (sit > 0.5 ? 1.5 : 1); });
+    const wd = s.wind || 0;                                                        // wind (level 7): ears laid flat, the tail whipping behind
+    ears.forEach((e) => { e.rotation.x = -0.12 - wd * 0.7 + Math.sin(A.t * 25 + e.position.x * 40) * 0.06 * wd; });
+    tail.forEach((g, i) => { g.rotation.x = i === 0 ? up - wd * 0.45 : lerp(0.2, -0.06, run) + Math.sin(A.t * 3 + i) * 0.03; g.rotation.z = Math.sin(A.t * (wd > 0.3 ? 13 : sit > 0.5 ? 2 : 7) + i * 0.6) * (0.07 + 0.05 * i) * (sit > 0.5 ? 1.5 : 1) * (1 + wd * 1.4); });
   }
   animate(0.016, {});
   return { root, body, head, animate, all };

@@ -6,7 +6,7 @@ export class AudioSys {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = this.ctx = new AC(); this.on = true;
     this.master = ctx.createGain(); this.master.gain.value = 0.8;
-    const comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination);
+    const comp = this.comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination);
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
@@ -156,6 +156,58 @@ export class AudioSys {
       if (st % 2 === 0 || st === 3 || st === 11) this.mBass(t, R.bass[bar] + (st === 6 || st === 14 ? 12 : 0), stepDur * 1.6, 0.2);
       if (pass > 0 || bar >= 4) { const k = R.riff[st]; this.mPluck(t, (k === 3 ? ch[0] + 12 : ch[k]) + 12, st % 4 === 0 ? 0.1 : 0.06); }
       const n = R.tune[bar][st]; if (n && (pass === 1 || pass === 3)) this.mFlute(t, n + (pass === 3 ? 0 : -12) + 12, stepDur * 3.6, 0.075);
+      this.nextT += stepDur; this.mStep++;
+    }
+  }
+  // ---------------------------------------------------------------- level 7: the mine
+  // An echo for everything that sounds underground: a generated impulse (a few early slaps off the rock, then a long tail).
+  // Built the first time it is asked for, so the other levels never pay for it.
+  setReverb(k) {
+    if (!this.on) return; const c = this.ctx;
+    if (!this.revG) {
+      const len = Math.floor(c.sampleRate * 2.9), ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) { const q = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - q, 3.2) * Math.min(1, i / (c.sampleRate * 0.012)) * 0.6; }
+        for (const [ms, a] of [[62 + ch * 9, 0.9], [131 - ch * 14, 0.7], [207 + ch * 17, 0.5], [318 - ch * 11, 0.35]]) { const i0 = Math.floor(c.sampleRate * ms / 1000); for (let i = 0; i < 40; i++) d[i0 + i] += (Math.random() * 2 - 1) * a * (1 - i / 40); } }
+      const conv = c.createConvolver(); conv.buffer = ir; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
+      this.revG = c.createGain(); this.revG.gain.value = 0; this.master.connect(this.revG); this.revG.connect(conv); conv.connect(lp); lp.connect(this.comp);
+    }
+    this.revG.gain.setTargetAtTime(k, c.currentTime, 0.35);
+  }
+  mAnvil(t, vol) {                          // a pick on rock: a short bright clink
+    const c = this.ctx, g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17); g.connect(this.musicF);
+    for (const [f, v] of [[2093, 1], [3140, 0.6], [4435, 0.35]]) { const o = c.createOscillator(), og = c.createGain(); og.gain.value = v; o.type = 'triangle'; o.frequency.value = f; o.connect(og); og.connect(g); o.start(t); o.stop(t + 0.2); }
+  }
+  mTuba(t, n, dur, vol) {                   // round, short brass bass
+    const c = this.ctx, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(520, t); f.frequency.exponentialRampToValueAtTime(240, t + dur); f.Q.value = 1.2; f.connect(g); g.connect(this.musicF);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.025); g.gain.setValueAtTime(vol, t + dur * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = this.mf(n); o.connect(f); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // "The mine railway": 8 bars of 16 steps in D minor (Dm Dm B♭ C | Dm Gm A A). The wheels stomp on the rail joints, a pick
+  // clinks on the off-beats, a tuba walks underneath, a music box turns over the chords and a flute carries the tune.
+  // stage 2 is the cave-in: faster, with running toms.
+  static N = {
+    chords: [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67], [62, 65, 69], [55, 58, 62], [57, 61, 64], [57, 61, 64]],
+    bass: [38, 38, 34, 36, 38, 43, 45, 33],
+    riff: [0, 1, 2, 1, 3, 1, 2, 1, 0, 1, 2, 1, 3, 2, 1, 2],
+    tune: [{ 0: 74, 4: 77, 8: 76, 12: 74 }, { 0: 69, 6: 72, 8: 74, 12: 69 }, { 0: 70, 4: 74, 8: 77, 12: 74 }, { 0: 72, 4: 76, 8: 79, 12: 76 },
+      { 0: 81, 6: 79, 8: 77, 12: 74 }, { 0: 70, 4: 74, 8: 79, 12: 77 }, { 0: 76, 4: 73, 8: 76, 12: 81 }, { 0: 79, 4: 76, 8: 73, 12: 69 }],
+  };
+  musicMine(s) {
+    if (!this.on) return; const c = this.ctx, now = c.currentTime, N = AudioSys.N, rush = s.stage === 2;
+    this.musicF.frequency.setTargetAtTime(7000, now, 0.3);
+    this.musicG.gain.setTargetAtTime(this.musicOn && s.play ? 0.6 : this.musicOn && s.soft ? 0.22 : 0, now, 0.35);
+    if (this.nextT < now - 0.5) this.nextT = now + 0.05;
+    const stepDur = 60 / (rush ? 144 : 126) / 4;
+    while (this.nextT < now + 0.25) {
+      const t = this.nextT, st = this.mStep % 16, bar = Math.floor(this.mStep / 16) % 8, pass = Math.floor(this.mStep / 128) % 4, ch = N.chords[bar], root = N.bass[bar];
+      if (st === 0) this.mPad(t, ch.map((n) => n - 12), stepDur * 16, 0.03);
+      if (st % 8 === 0) this.mKick(t, 0.46); if (st % 8 === 6) this.mKick(t, 0.2);
+      if (st % 8 === 4) this.mAnvil(t, 0.06); if (st === 14 && bar % 2) this.mAnvil(t, 0.035);
+      this.mShake(t, st % 4 === 0 ? 0.05 : st % 2 === 0 ? 0.03 : 0.014);
+      if (st % 8 === 0) this.mTuba(t, root, stepDur * 3, 0.26); if (st % 8 === 4) this.mTuba(t, root + 7, stepDur * 2.2, 0.17); if (st === 14) this.mTuba(t, root + 12, stepDur * 1.4, 0.13);
+      if (pass > 0 || bar >= 4) { const k = N.riff[st]; if (st % 2 === 0 || rush) this.mPluck(t, (k === 3 ? ch[0] + 12 : ch[k]) + 12, st % 4 === 0 ? 0.09 : 0.055); }
+      const n = N.tune[bar][st]; if (n) { if (pass === 1 || pass === 3) this.mFlute(t, n, stepDur * 3.6, 0.075); else if (pass === 2) this.mPluck(t, n + 12, 0.12); }
+      if (rush) { if (st % 2 === 1) this.mTom(t, st % 4 === 1 ? 98 : 131, 0.13); if (st % 8 === 4) this.mSnare(t, 0.14); if ((bar === 3 || bar === 7) && st >= 12) this.mTom(t, [220, 185, 147, 110][st - 12], 0.24); }
       this.nextT += stepDur; this.mStep++;
     }
   }
