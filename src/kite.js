@@ -16,6 +16,7 @@ import { buildDog } from './dog.js';
 import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { TEST, spared } from './testmode.js';
 
 const $ = (id) => document.getElementById(id);
 const TXT = {
@@ -609,15 +610,15 @@ function finish(win) {
 }
 function flash() { $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 180); }
 function hurt(text) {
-  G.lives--; G.inv = 2.4; G.shake = 0.9; G.combo = 0; buzz(160); pick(text); flash(); if (audio.on) { audio.crack(); audio.yelp(); }
+  G.lives = TEST.on ? Math.max(0, G.lives - 1) : G.lives - 1; G.inv = 2.4; G.shake = 0.9; G.combo = 0; buzz(160); pick(text); flash(); if (audio.on) { audio.crack(); audio.yelp(); }
   for (let k = 0; k < 26; k++) pAdd.spawn(P.x, P.y, P.z, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 0.9, 0.5, 0.1, 5, 4, 2, 1, 4, 1);
 }
 function bumped(text, ox, oy, oz) {                                                                 // a balloon or a stork: knocked aside, one life gone
   if (G.inv > 0 || G.noHit) return; hurt(text); G.boost = -9; P.roll += (P.x - ox + P.z - oz > 0 ? 1 : -1) * 1.1; P.pitch = clamp(P.pitch + (P.y > oy ? 0.3 : -0.3), -0.6, 0.4);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 function crash() {                                                                                  // too low: tumble, then back to the last ring
-  if (G.noHit) { P.y = floorAt(P.x, P.z) + 3; return; } hurt(T('crash')); G.mode = G.lives <= 0 ? 'over' : 'crash'; G.ct = 0; G.endT = 0; if (G.lives <= 0 && audio.on) audio.night();
+  if (G.noHit) { P.y = floorAt(P.x, P.z) + 3; return; } hurt(T('crash')); G.mode = G.lives <= 0 && !TEST.on ? 'over' : 'crash'; G.ct = 0; G.endT = 0; if (G.lives <= 0 && !TEST.on && audio.on) audio.night();
 }
 function respawn() {
   const g = G.gi > 0 ? gates[G.gi - 1] : null; if (g) { P.x = g.p.x; P.y = g.p.y + 4; P.z = g.p.z; } else { P.x = START.x; P.y = START.y; P.z = START.z; }

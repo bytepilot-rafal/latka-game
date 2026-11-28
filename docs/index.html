@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261128-224436';
+  window.BUILD = '20261128-225249';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -230,6 +230,40 @@
       });
     });
   })();
+</script>
+<script type="text/plain" id="m-testmode">
+// Test mode, for trying the levels out: with it on, losing the last life does not end the game – the ride just goes on
+// with no lives left. Switch it on or off by typing the word "test" on the keyboard (any screen), or by tapping the
+// title five times quickly on a phone. The choice is remembered on this device, and a small TEST badge shows while it is on.
+export const TEST = { on: false };
+const KEY = 'latka-test';
+try { TEST.on = localStorage.getItem(KEY) === '1'; } catch (e) { /* storage blocked */ }
+
+const badge = document.createElement('div');
+badge.textContent = 'TEST';
+badge.style.cssText = 'position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:40;padding:4px 9px;border-radius:6px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.14em;color:#1a1408;background:#ffc93c;box-shadow:0 1px 6px rgba(0,0,0,.5);pointer-events:none;transition:opacity .25s';
+const show = () => { badge.style.opacity = TEST.on ? 1 : 0; };
+const add = () => { if (document.body && !badge.parentNode) document.body.appendChild(badge); show(); };
+if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+
+export function setTest(on) {
+  TEST.on = !!on; try { localStorage.setItem(KEY, TEST.on ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  add(); badge.animate([{ transform: 'scale(1.9)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
+}
+// called by a level when the lives have run out: true means "carry on" (and the count stays at nought)
+export function spared(G) { if (!TEST.on) return false; G.lives = 0; return true; }
+
+let typed = '';
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+  typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'test') { typed = ''; setTest(!TEST.on); }
+});
+let taps = 0, tapT = 0;
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target || !e.target.closest || !e.target.closest('#title h1')) return;
+  const now = performance.now(); taps = now - tapT < 600 ? taps + 1 : 1; tapT = now; if (taps >= 5) { taps = 0; setTest(!TEST.on); }
+});
+
 </script>
 <script type="text/plain" id="m-textures">
 // Procedural textures + noise helpers. Everything in the game is generated here – no image files.
@@ -3096,6 +3130,7 @@ import { buildCat } from './cat.js';
 import { relicModel, RELIC_COLORS } from './relics.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { detailTex, daySky, leafBlob } from './real.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -4134,7 +4169,7 @@ function stumble(row) {
   G.lives--; G.inv = 1.5; G.slow = 1; G.gap += 7; G.shake = 0.6; G.streak = 0; audio.yelp(); pick(T('ouch'));
   $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 180);
   for (let i = 0; i < 14; i++) pAlpha.spawn(Pl.x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.5, -G.dist - 0.4, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 2 - 2, 0.7 + Math.random() * 0.5, 0.3, 1.2, 0.75, 0.7, 0.62, 0.4, 0, 1.5);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; audio.night(); }
 }
 function sparkle(x, y, z, c, n) { for (let i = 0; i < n; i++) pAdd.spawn(x, y, z, (Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3 - G.speed * 0.5, 0.4 + Math.random() * 0.5, 0.2, 0.02, c.r * 4, c.g * 4, c.b * 4, 1, 4, 1); }
 const GOLD = new THREE.Color(1, 0.75, 0.25);
@@ -5044,6 +5079,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -5579,7 +5615,7 @@ function damage(ox, oz, type) {
   if (audio.on) { audio.crack(); audio.yelp(); setTimeout(() => audio.meow(1.3), 250); }
   $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 200);
   for (let k = 0; k < 30; k++) pAlpha.spawn(X, 0.2, -G.s, (Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6, 0.8, 0.14, 0.4, 0.92, 0.96, 1, 0.85, 10, 0.5);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 
 function step(dt) {
@@ -5732,6 +5768,7 @@ import { buildDog } from './dog.js';
 import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { TEST, spared } from './testmode.js';
 
 const $ = (id) => document.getElementById(id);
 const TXT = {
@@ -6325,15 +6362,15 @@ function finish(win) {
 }
 function flash() { $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 180); }
 function hurt(text) {
-  G.lives--; G.inv = 2.4; G.shake = 0.9; G.combo = 0; buzz(160); pick(text); flash(); if (audio.on) { audio.crack(); audio.yelp(); }
+  G.lives = TEST.on ? Math.max(0, G.lives - 1) : G.lives - 1; G.inv = 2.4; G.shake = 0.9; G.combo = 0; buzz(160); pick(text); flash(); if (audio.on) { audio.crack(); audio.yelp(); }
   for (let k = 0; k < 26; k++) pAdd.spawn(P.x, P.y, P.z, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 0.9, 0.5, 0.1, 5, 4, 2, 1, 4, 1);
 }
 function bumped(text, ox, oy, oz) {                                                                 // a balloon or a stork: knocked aside, one life gone
   if (G.inv > 0 || G.noHit) return; hurt(text); G.boost = -9; P.roll += (P.x - ox + P.z - oz > 0 ? 1 : -1) * 1.1; P.pitch = clamp(P.pitch + (P.y > oy ? 0.3 : -0.3), -0.6, 0.4);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 function crash() {                                                                                  // too low: tumble, then back to the last ring
-  if (G.noHit) { P.y = floorAt(P.x, P.z) + 3; return; } hurt(T('crash')); G.mode = G.lives <= 0 ? 'over' : 'crash'; G.ct = 0; G.endT = 0; if (G.lives <= 0 && audio.on) audio.night();
+  if (G.noHit) { P.y = floorAt(P.x, P.z) + 3; return; } hurt(T('crash')); G.mode = G.lives <= 0 && !TEST.on ? 'over' : 'crash'; G.ct = 0; G.endT = 0; if (G.lives <= 0 && !TEST.on && audio.on) audio.night();
 }
 function respawn() {
   const g = G.gi > 0 ? gates[G.gi - 1] : null; if (g) { P.x = g.p.x; P.y = g.p.y + 4; P.z = g.p.z; } else { P.x = START.x; P.y = START.y; P.z = START.z; }
@@ -6518,6 +6555,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { makeUniforms, patchMat, daySky } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -7083,7 +7121,7 @@ function hurt(text, x, y, z, wet) {
     for (let k = 0; k < 46; k++) { const an = Math.random() * 6.28, sp = 1.5 + Math.random() * 4.5; pAlpha.spawn(x + Math.cos(an) * 0.4, y + 0.3 + Math.random() * 0.6, z + Math.sin(an) * 0.4, Math.cos(an) * sp, 0.8 + Math.random() * 2.6, Math.sin(an) * sp - G.v * 0.25, 1.3 + Math.random() * 0.9, 0.7, 2.6 + Math.random() * 1.6, 0.97, 0.98, 1, 0.55, 0.6, 1.6); }
     for (let k = 0; k < 26; k++) pAlpha.spawn(x, y + 0.4, z, (Math.random() - 0.5) * 11, 3 + Math.random() * 6, (Math.random() - 0.5) * 11 - G.v * 0.3, 1.1, 0.22, 0.12, 1, 1, 1, 1, 14, 0.3);
   }
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 const MW = 0.5, MSY = 0.85, MDROP = 0.84;                                                             // mound: half-width as a share of the lump's size, its vertical radius, how deep its middle is buried
 function surfAt(s, u) {
@@ -7447,6 +7485,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -7459,11 +7498,11 @@ const TXT = {
   pl: {
     over: 'Poziom 7', title: 'Kopalnia w piwnicy dziadka Lesława', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Za workami ziemniaków w piwnicy dziadka Lesława zaczynają się stare tory. Łatka i Mila wskakują do wózka i pędzą w głąb kopalni: przez sztolnie, kryształowe groty i nad podziemnym jeziorem — aż do światła.',
-    keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja — skok · S lub ↓ (trzymaj) — schyl się',
-    keys_t: 'Lewy kciuk — przechył i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
+    keys: 'A / D lub ← → — przechył w zakrętach · Q / E — wybór toru na zwrotnicy · Spacja — skok · S lub ↓ (trzymaj) — schyl się',
+    keys_t: 'Lewy kciuk — przechył · strzałki na ekranie — zwrotnica · łapa — skok · „Schyl" (trzymaj) — pod belką',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
-    h_gap: 'Przerwa w torze — skacz!', h_swing: 'Wahadło! Schyl się, kiedy kloc jest nad torem.', h_tub: 'Wagonik toczy się przed wami — przeskocz go!', colBar: (m) => `ZAWAŁ · ${m} m`, h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
+    h_gap: 'Przerwa w torze — skacz!', h_swing: 'Wahadło! Schyl się, kiedy kloc jest nad torem.', h_tub: 'Wagonik toczy się przed wami — przeskocz go!', colBar: (m) => `ZAWAŁ · ${m} m`, h_fork: 'Zwrotnica! Q — tor lewy, E — tor prawy.', h_fork_t: 'Zwrotnica! Dotknij strzałki, żeby wybrać tor.', swL: 'lewy tor', swR: 'prawy tor', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
     boost: 'TURBO! Trzymaj się!', h_boost: 'Błyskawica nad torem! Podskocz po nią, a wózek przyspieszy.', cueJump: '▲ SKACZ', cueDuck: '▼ SCHYL SIĘ', hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
     k_place: 'Kopalnia', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Na powierzchni!', winX: (t, b, s) => `Wózek wystrzelił ze zbocza prosto w stóg siana w ogrodzie dziadka Lesława. Czas: ${t} · kości: ${b}. ${s}`,
@@ -7472,11 +7511,11 @@ const TXT = {
   en: {
     over: 'Level 7', title: 'The Mine in Grandpa Lesław\'s Cellar', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Behind the potato sacks in grandpa Lesław\'s cellar an old railway begins. Łatka and Mila hop into the cart and race down into the mine: through galleries, crystal caverns and over an underground lake — all the way to daylight.',
-    keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space — jump · S or ↓ (hold) — duck',
-    keys_t: 'Left thumb — lean and switches · paw — jump · "Duck" (hold) — under a beam',
+    keys: 'A / D or ← → — lean in the bends · Q / E — pick a track at a switch · Space — jump · S or ↓ (hold) — duck',
+    keys_t: 'Left thumb — lean · on-screen arrows — the switch · paw — jump · "Duck" (hold) — under a beam',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
-    h_gap: 'A gap in the track — jump!', h_swing: 'A swinging log! Duck when it is over the rails.', h_tub: 'A tub is rolling ahead of you — jump over it!', colBar: (m) => `CAVE-IN · ${m} m`, h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
+    h_gap: 'A gap in the track — jump!', h_swing: 'A swinging log! Duck when it is over the rails.', h_tub: 'A tub is rolling ahead of you — jump over it!', colBar: (m) => `CAVE-IN · ${m} m`, h_fork: 'A switch! Q — left track, E — right track.', h_fork_t: 'A switch! Tap an arrow to pick a track.', swL: 'left track', swR: 'right track', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
     boost: 'TURBO! Hold on!', h_boost: 'A lightning bolt over the track! Jump for it and the cart speeds up.', cueJump: '▲ JUMP', cueDuck: '▼ DUCK', hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
     k_place: 'The mine', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Out in the open!', winX: (t, b, s) => `The cart shot out of the hillside straight into the haystack in grandpa Lesław's garden. Time: ${t} · bones: ${b}. ${s}`,
@@ -7849,11 +7888,16 @@ function applyLang() {
   $('title').querySelector('.story').textContent = T('story'); $('start').textContent = T('start'); $('title').querySelector('.keys').textContent = T('keys');
   $('again').textContent = T('again'); $('menu').textContent = T('menu'); $('lang').textContent = lang === 'pl' ? 'EN' : 'PL'; $('bBark').textContent = T('duck'); hud(true);
 }
+// the switch is set with its own keys (Q / E) or by tapping the arrows that come up before it – not by leaning, which the bends need.
+// -1 picks the left-hand track, +1 the right-hand one; it stays as set until the points are passed
+const forkAhead = () => FORKS.find((f) => G.s > f.a - 70 && G.s < f.a);
+function setSwitch(dir) { const f = forkAhead(); if (!f || G.mode !== 'play') return; const sw = dir === Math.sign(f.off) ? 1 : 0; if (sw !== G.sw && audio.on) { audio.tone(sw ? 520 : 390, 0.07, 'square', 0.09); audio.burst(1500, 3, 0.05, 0.15, 'bandpass'); } G.sw = sw; buzz(20); }
 function jump() { if (G.mode !== 'play' || G.jy > 0 || G.fall > 0) return; G.vy = 6.6; G.jy = 0.01; if (audio.on) audio.jump(); }
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (G.mode === 'title' && e.code === 'Space') startGame(); else jump(); e.preventDefault(); }
   if (e.code === 'Enter' && G.mode === 'title') startGame();
+  if (e.code === 'KeyQ') setSwitch(-1); if (e.code === 'KeyE') setSwitch(1);
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -7878,7 +7922,7 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; t
 // ------------------------------------------------------------------ game flow
 const SEAT = [[0, 0.74, 0.36], [0, 0.78, -0.42]];
 function reset() {
-  Object.assign(G, { t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 0, tiltT: 0, duck: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, places: 0, streak: 0, streakT: 0, col: 0, colS: 0, lookBack: 0, fall: 0, forkDone: 0, fly: 0, clack: 0, batT: 0, landed: false, acc: 0, accT: 1, accK: 0, accD: 1, fallD: 0, fallB: false, pudI: 0, colK: 0, lean: 0, surge: 0, pv: 0, bump: 0 }); G.hints.clear();
+  Object.assign(G, { t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 0, tiltT: 0, duck: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, places: 0, streak: 0, streakT: 0, col: 0, colS: 0, lookBack: 0, fall: 0, forkDone: 0, fly: 0, clack: 0, batT: 0, landed: false, sw: 0, acc: 0, accT: 1, accK: 0, accD: 1, fallD: 0, fallB: false, pudI: 0, colK: 0, lean: 0, surge: 0, pv: 0, bump: 0 }); G.hints.clear();
   for (const o of obs) if (o.type === 'tub') { o.p = o.s; o.go = false; o.done = false; } for (const b of rollers) { b.on = false; b.m.visible = false; }
   for (const it of items) it.got = false; for (const q of boosts) { q.got = false; q.g.visible = true; } G.boost = 0; for (const b of boulders) { b.on = false; b.m.visible = false; } for (const b of bats) b.g.visible = false;
   cart.add(dog.root); dog.root.position.set(...SEAT[0]); dog.root.rotation.set(0, 0, 0); cart.add(cat.root); cat.root.position.set(...SEAT[1]); cat.root.rotation.set(0, 0, 0); cart.visible = true;
@@ -7901,7 +7945,7 @@ function hurt(text) {
   if (audio.on) { audio.crack(); audio.yelp(); setTimeout(() => audio.meow(1.3), 250); }
   $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 200);
   cart.getWorldPosition(tmpV); for (let k = 0; k < 30; k++) pAdd.spawn(tmpV.x, tmpV.y + 0.4, tmpV.z, (Math.random() - 0.5) * 7, 1 + Math.random() * 5, (Math.random() - 0.5) * 7, 0.5 + Math.random() * 0.4, 0.09, 0.02, 5, 2.6, 0.6, 1, 12, 0.5);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 function gotBone(x, y, z) { G.bones++; G.streak = G.streakT > 0 ? G.streak + 1 : 0; G.streakT = 0.5; if (audio.on) audio.coin(G.streak); for (let k = 0; k < 5; k++) pAdd.spawn(x, y, z, (Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3, 0.45, 0.2, 0.02, 4, 3, 1, 1, 0, 1); }
 
@@ -7916,7 +7960,7 @@ function stepRide(dt) {
   G.boost = Math.max(0, (G.boost || 0) - dt); const bk = Math.min(1, G.boost / 0.6);                    // a bolt caught in the air: a few seconds of far more speed
   G.v += (9.8 * -slope * 1.05 + 2.3 + 16 * bk - 0.0118 * (1 - 0.45 * bk) * G.v * G.v) * dt; G.v = clamp(G.v, G.s < 14 ? 3 : 7.5, 31 + 9 * bk); G.s += G.v * dt;
   // ---- switches: holding towards the side track when the points are reached takes it
-  for (let i = 0; i < 2; i++) { const f = FORKS[i]; if (G.s > f.a - 60 && G.s < f.a) hint('h_fork'); if (prevS < f.a && G.s >= f.a) { const want = input.x * Math.sign(f.off) > 0.3; G.br = want && !G.bot ? i + 1 : 0; pick(T((G.br ? f.off < 0 : f.off > 0) ? 'left_t' : 'right_t')); if (audio.on) { audio.tone(300, 0.08, 'square', 0.1); audio.burst(1200, 2, 0.1, 0.25, 'bandpass'); } } if (prevS < f.b && G.s >= f.b) G.br = 0; }
+  for (let i = 0; i < 2; i++) { const f = FORKS[i]; if (G.s > f.a - 60 && G.s < f.a) hint('h_fork'); if (prevS < f.a && G.s >= f.a) { G.br = G.sw === 1 && !G.bot ? i + 1 : 0; G.sw = 0; pick(T((G.br ? f.off < 0 : f.off > 0) ? 'left_t' : 'right_t')); if (audio.on) { audio.tone(300, 0.08, 'square', 0.1); audio.burst(1200, 2, 0.1, 0.25, 'bandpass'); } } if (prevS < f.b && G.s >= f.b) G.br = 0; }
   // ---- leaning: a bend throws the cart outwards; lean into it, or over it goes
   const force = G.v * G.v * curveAt(G.s, G.br) * 0.2 * (1 - 0.35 * bk), lean = input.x;                                     // + is thrown to the right
   { const out = -force, tgt = out + lean * 0.95; G.tilt += (tgt - G.tilt) * Math.min(1, dt * 4.2); }       // out: which way the bend tips the cart; leaning the other way cancels it
@@ -8051,6 +8095,8 @@ function step(dt) {
   { const on = play && G.col === 1, k = on ? G.colK : 0, gap = Math.max(0, Math.round(G.s - G.colS)); G.dustK = (G.dustK || 0) + (k - (G.dustK || 0)) * Math.min(1, dt * 3);
     if (G.colEl) { const o = on ? '1' : '0'; if (G.colEl.style.opacity !== o) G.colEl.style.opacity = o; if (on && shown.col !== gap) { shown.col = gap; G.colEl.lastChild.textContent = T('colBar', gap); const f = G.colEl.firstChild.firstChild; f.style.width = Math.round(clamp(1 - (gap - 4) / 30, 0.04, 1) * 100) + '%'; f.style.background = gap < 12 ? '#ff4a2e' : gap < 19 ? '#ff9a3c' : '#c9a57a'; G.colEl.classList.toggle('near', gap < 12); }
       const dq = Math.round(G.dustK * G.dustK * 20) / 20; if (shown.dust !== dq) { shown.dust = dq; G.dustEl.style.opacity = dq; } } }
+  { const f = play && !G.bot ? forkAhead() : null, key = f ? FORKS.indexOf(f) + ':' + G.sw + lang : ''; if (shown.sw !== key) { shown.sw = key; G.swEl.style.opacity = f ? 1 : 0; G.swEl.style.pointerEvents = f ? 'auto' : 'none';
+      if (f) [-1, 1].forEach((dir, i) => { const b = G.swEl.children[i], on = (dir === Math.sign(f.off) ? 1 : 0) === G.sw; b.textContent = dir < 0 ? '◀ ' + (isTouch ? '' : 'Q · ') + T('swL') : T('swR') + (isTouch ? '' : ' · E') + ' ▶'; b.style.background = on ? '#ffc93c' : 'rgba(10,10,14,.6)'; b.style.color = on ? '#1a1408' : '#e9f2ff'; b.style.borderColor = on ? '#ffe9a8' : 'rgba(255,255,255,.35)'; b.style.transform = on ? 'scale(1.08)' : 'scale(1)'; }); } }
   if (audio.on) { audio.musicMine({ play, soft: win, stage: G.col === 1 ? 2 : 1 }); audio.setReverb((play || G.mode === 'over' ? lerp(0.2, 0.5, cav) : 0.12) * (1 - day));
     if (audio.river) audio.river.g.gain.setTargetAtTime(play ? 0.4 / (1 + ((G.s + G.fallP[2]) / 45) ** 2) : 0, audio.ctx.currentTime, 0.3);
     if (audio.fall) { audio.fall.f.frequency.setTargetAtTime(150, audio.ctx.currentTime, 0.2); audio.fall.g.gain.setTargetAtTime(play && G.col === 1 ? 0.25 + 0.75 * G.colK : 0, audio.ctx.currentTime, 0.25); }
@@ -8087,6 +8133,9 @@ async function boot() {
     G.colEl = document.createElement('div'); G.colEl.id = 'colBar'; G.colEl.style.cssText = 'position:fixed;left:calc(18px + env(safe-area-inset-left));top:calc(66px + env(safe-area-inset-top));transform-origin:0 50%;width:min(190px,40vw);opacity:0;transition:opacity .4s;z-index:3;pointer-events:none;text-align:left;font:700 13px/1 system-ui,sans-serif;letter-spacing:.14em;color:#ffe2c4;text-shadow:0 1px 4px #000';
     G.colEl.innerHTML = '<div style="height:9px;border-radius:5px;background:rgba(10,10,14,.6);border:1px solid rgba(255,255,255,.3);overflow:hidden;margin-bottom:6px"><i style="display:block;height:100%;width:10%;background:#c9a57a;transition:width .15s linear,background .3s"></i></div><span></span>'; document.body.appendChild(G.colEl);
     G.dustEl = document.createElement('div'); G.dustEl.style.cssText = 'position:fixed;inset:0;opacity:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 46%,rgba(96,82,66,.4) 78%,rgba(60,50,40,.85) 100%)'; document.body.appendChild(G.dustEl); }
+  { const el = G.swEl = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;bottom:calc(146px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;opacity:0;transition:opacity .2s;z-index:6;pointer-events:none;font:700 clamp(14px,2vw,19px)/1 system-ui,sans-serif;letter-spacing:.04em;user-select:none;-webkit-user-select:none;touch-action:none';
+    for (const dir of [-1, 1]) { const b = document.createElement('div'); b.style.cssText = 'padding:11px 18px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(10,10,14,.6);color:#e9f2ff;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s,border-color .12s,transform .12s'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setSwitch(dir); }); b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); setSwitch(dir); }, { passive: false }); el.appendChild(b); }
+    document.body.appendChild(el); }
   reset(); G.mode = 'title'; applyLang();
   $('start').addEventListener('click', startGame);
   $('lang').addEventListener('click', () => { lang = lang === 'pl' ? 'en' : 'pl'; applyLang(); });
@@ -8102,7 +8151,7 @@ boot().catch((e) => { console.error(e); $('loading').textContent = 'Błąd: ' + 
 
 </script>
 <script type="module">
-  const order = ['textures', 'kit', 'fx', 'dog', 'cat', 'relics', 'real', 'fur', 'sky', 'audio', 'world', 'main', 'run', 'night', 'raft', 'kite', 'sled', 'mine'], urls = {};
+  const order = ['testmode', 'textures', 'kit', 'fx', 'dog', 'cat', 'relics', 'real', 'fur', 'sky', 'audio', 'world', 'main', 'run', 'night', 'raft', 'kite', 'sled', 'mine'], urls = {};
   for (const n of order) {
     let src = document.getElementById('m-' + n).textContent;
     src = src.replace(/from '\.\/(\w+)\.js'/g, (m, k) => "from '" + urls[k] + "'");

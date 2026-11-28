@@ -9,6 +9,7 @@ import { buildCat } from './cat.js';
 import { relicModel, RELIC_COLORS } from './relics.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { detailTex, daySky, leafBlob } from './real.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -1047,7 +1048,7 @@ function stumble(row) {
   G.lives--; G.inv = 1.5; G.slow = 1; G.gap += 7; G.shake = 0.6; G.streak = 0; audio.yelp(); pick(T('ouch'));
   $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 180);
   for (let i = 0; i < 14; i++) pAlpha.spawn(Pl.x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.5, -G.dist - 0.4, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 2 - 2, 0.7 + Math.random() * 0.5, 0.3, 1.2, 0.75, 0.7, 0.62, 0.4, 0, 1.5);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; audio.night(); }
 }
 function sparkle(x, y, z, c, n) { for (let i = 0; i < n; i++) pAdd.spawn(x, y, z, (Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3 - G.speed * 0.5, 0.4 + Math.random() * 0.5, 0.2, 0.02, c.r * 4, c.g * 4, c.b * 4, 1, 4, 1); }
 const GOLD = new THREE.Color(1, 0.75, 0.25);

@@ -10,6 +10,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -545,7 +546,7 @@ function damage(ox, oz, type) {
   if (audio.on) { audio.crack(); audio.yelp(); setTimeout(() => audio.meow(1.3), 250); }
   $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 200);
   for (let k = 0; k < 30; k++) pAlpha.spawn(X, 0.2, -G.s, (Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6, 0.8, 0.14, 0.4, 0.92, 0.96, 1, 0.85, 10, 0.5);
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 
 function step(dt) {

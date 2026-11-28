@@ -12,6 +12,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
+import { spared } from './testmode.js';
 import { makeUniforms, patchMat, daySky } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -577,7 +578,7 @@ function hurt(text, x, y, z, wet) {
     for (let k = 0; k < 46; k++) { const an = Math.random() * 6.28, sp = 1.5 + Math.random() * 4.5; pAlpha.spawn(x + Math.cos(an) * 0.4, y + 0.3 + Math.random() * 0.6, z + Math.sin(an) * 0.4, Math.cos(an) * sp, 0.8 + Math.random() * 2.6, Math.sin(an) * sp - G.v * 0.25, 1.3 + Math.random() * 0.9, 0.7, 2.6 + Math.random() * 1.6, 0.97, 0.98, 1, 0.55, 0.6, 1.6); }
     for (let k = 0; k < 26; k++) pAlpha.spawn(x, y + 0.4, z, (Math.random() - 0.5) * 11, 3 + Math.random() * 6, (Math.random() - 0.5) * 11 - G.v * 0.3, 1.1, 0.22, 0.12, 1, 1, 1, 1, 14, 0.3);
   }
-  if (G.lives <= 0) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
+  if (G.lives <= 0 && !spared(G)) { G.mode = 'over'; G.endT = 0; if (audio.on) audio.night(); }
 }
 const MW = 0.5, MSY = 0.85, MDROP = 0.84;                                                             // mound: half-width as a share of the lump's size, its vertical radius, how deep its middle is buried
 function surfAt(s, u) {
