@@ -23,7 +23,7 @@ const TXT = {
   pl: {
     over: 'Poziom 3', title: 'Nocna wyprawa po szczeniaki', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Pięć szczeniaków wymknęło się nocą do ogrodów sąsiadów. Znajdź je po szczekaniu i odprowadź do budy, zanim zacznie świtać — i nie obudź nikogo!',
-    keys: 'WASD / strzałki — ruch · H lub Spacja — hau! (szczeniak odpowie) · M — muzyka',
+    keys: 'WASD / strzałki — ruch · Spacja lub H — hau! (szczeniak odpowie) · M — muzyka',
     keys_t: 'Lewy kciuk — ruch · przycisk Hau! — zawołaj szczeniaka',
     dawn: 'Do świtu', count: (f, h) => `Szczeniaki w budzie: ${h}/5`, sub: (n) => (n ? `idą za tobą: ${n}` : 'nasłuchuj szczekania'),
     h_start: 'Szczeniaki piszczą w ogrodach. Zaszczekaj (H), a najbliższy odpowie. Mila na płocie patrzy w jego stronę.',
@@ -36,7 +36,7 @@ const TXT = {
   en: {
     over: 'Level 3', title: 'The night puppy hunt', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Five puppies slipped out at night into the neighbours\' gardens. Find them by their yapping and lead them back to the kennel before dawn — and do not wake anyone!',
-    keys: 'WASD / arrows — move · H or Space — woof! (a puppy answers) · M — music',
+    keys: 'WASD / arrows — move · Space or H — woof! (a puppy answers) · M — music',
     keys_t: 'Left thumb — move · Woof button — call a puppy',
     dawn: 'Until dawn', count: (f, h) => `Puppies in the kennel: ${h}/5`, sub: (n) => (n ? `following you: ${n}` : 'listen for yapping'),
     h_start: 'Puppies are whining in the gardens. Bark (H) and the nearest one answers. Mila on the fence looks its way.',

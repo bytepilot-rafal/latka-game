@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261128-230831';
+  window.BUILD = '20261128-232137';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -2583,7 +2583,7 @@ const CPS = [{ z: 1e9, p: [0, 5.3, 24.6] }, { z: -36, p: [0, 0.3, -41] }, { z: -
 // ------------------------------------------------------------------ input
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'Space') { P.jumpBuf = 0.14; e.preventDefault(); }
+  if (e.code === 'Space') { if (G.mode === 'title') startGame(); else P.jumpBuf = 0.14; e.preventDefault(); }
   if (e.code === 'KeyH' && G.mode === 'play') { audio.bark(); dog.bark(); }
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();
@@ -3145,7 +3145,7 @@ const TXT = {
   pl: {
     over: 'Poziom 2', title: 'Pościg za Milą', start: 'Biegnij!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Kotka Mila zwiała ulicą Pogodną! Biegnij za nią, zbieraj kości i omijaj przeszkody. Złap ją trzy razy, zanim stracisz wszystkie łapki.',
-    keys: '← → zmiana toru · ↑ / Spacja — skok · ↓ — ślizg · M — muzyka',
+    keys: 'A / D lub ← → — zmiana toru · Spacja, W lub ↑ — skok · S lub ↓ — ślizg · M — muzyka',
     keys_t: 'Przesuń palcem: w lewo / w prawo — tor · w górę — skok · w dół — ślizg',
     hint: 'Kości przybliżają cię do Mili. Każde potknięcie daje jej przewagę!',
     mila: (m) => `Mila: ${m} m`, stage: (n) => `Etap ${n}/3`, bones: (n) => `Kości: ${n}`,
@@ -3161,7 +3161,7 @@ const TXT = {
   en: {
     over: 'Level 2', title: 'Chasing Mila', start: 'Run!', again: 'Again', menu: 'Menu',
     story: 'Mila the cat has bolted down Pogodna Street! Run after her, collect bones and dodge what is in the way. Catch her three times before you lose all your paws.',
-    keys: '← → change lane · ↑ / Space — jump · ↓ — slide · M — music',
+    keys: 'A / D or ← → — change lane · Space, W or ↑ — jump · S or ↓ — slide · M — music',
     keys_t: 'Swipe: left / right — lane · up — jump · down — slide',
     hint: 'Bones bring you closer to Mila. Every stumble gives her a head start!',
     mila: (m) => `Mila: ${m} m`, stage: (n) => `Stage ${n}/3`, bones: (n) => `Bones: ${n}`,
@@ -4480,7 +4480,7 @@ const TXT = {
   pl: {
     over: 'Poziom 3', title: 'Nocna wyprawa po szczeniaki', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Pięć szczeniaków wymknęło się nocą do ogrodów sąsiadów. Znajdź je po szczekaniu i odprowadź do budy, zanim zacznie świtać — i nie obudź nikogo!',
-    keys: 'WASD / strzałki — ruch · H lub Spacja — hau! (szczeniak odpowie) · M — muzyka',
+    keys: 'WASD / strzałki — ruch · Spacja lub H — hau! (szczeniak odpowie) · M — muzyka',
     keys_t: 'Lewy kciuk — ruch · przycisk Hau! — zawołaj szczeniaka',
     dawn: 'Do świtu', count: (f, h) => `Szczeniaki w budzie: ${h}/5`, sub: (n) => (n ? `idą za tobą: ${n}` : 'nasłuchuj szczekania'),
     h_start: 'Szczeniaki piszczą w ogrodach. Zaszczekaj (H), a najbliższy odpowie. Mila na płocie patrzy w jego stronę.',
@@ -4493,7 +4493,7 @@ const TXT = {
   en: {
     over: 'Level 3', title: 'The night puppy hunt', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Five puppies slipped out at night into the neighbours\' gardens. Find them by their yapping and lead them back to the kennel before dawn — and do not wake anyone!',
-    keys: 'WASD / arrows — move · H or Space — woof! (a puppy answers) · M — music',
+    keys: 'WASD / arrows — move · Space or H — woof! (a puppy answers) · M — music',
     keys_t: 'Left thumb — move · Woof button — call a puppy',
     dawn: 'Until dawn', count: (f, h) => `Puppies in the kennel: ${h}/5`, sub: (n) => (n ? `following you: ${n}` : 'listen for yapping'),
     h_start: 'Puppies are whining in the gardens. Bark (H) and the nearest one answers. Mila on the fence looks its way.',
@@ -5094,7 +5094,7 @@ const TXT = {
   pl: {
     over: 'Poziom 4', title: 'Spływ Narwią', start: 'Odbijamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Łatka i Mila płyną pontonem od mostu w Serocku aż na plażę. Steruj, wiosłuj, omijaj skały, kłody i kajakarzy — i nie daj się wciągnąć wirom!',
-    keys: 'A / D lub ← → — ster · ↑, W lub Spacja (można trzymać) — wiosło · M — muzyka',
+    keys: 'A / D lub ← → — ster · Spacja, W lub ↑ (można trzymać) — wiosło · M — muzyka',
     keys_t: 'Lewy kciuk w lewo / w prawo — ster · przycisk (można trzymać) — wiosło',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do plaży: ${m} m`, paddle: 'Wiosło',
     h_start: 'Nurt niesie ponton. Steruj na boki; trzymaj wiosło, żeby płynąć szybciej.', h_lane: 'Bystry nurt — tu płynie się szybciej!', h_whirl: 'Wir! Wiosłuj, żeby się wyrwać!',
@@ -5108,7 +5108,7 @@ const TXT = {
   en: {
     over: 'Level 4', title: 'Down the Narew', start: 'Cast off!', again: 'Again', menu: 'Menu',
     story: 'Łatka and Mila ride a raft from the bridge in Serock all the way to the beach. Steer, paddle, dodge rocks, logs and kayakers — and stay out of the whirlpools!',
-    keys: 'A / D or ← → — steer · ↑, W or Space (hold) — paddle · M — music',
+    keys: 'A / D or ← → — steer · Space, W or ↑ (hold) — paddle · M — music',
     keys_t: 'Left thumb left / right — steer · button (hold) — paddle',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the beach: ${m} m`, paddle: 'Paddle',
     h_start: 'The current carries the raft. Steer sideways; hold the paddle to go faster.', h_lane: 'Fast water — the raft speeds up here!', h_whirl: 'A whirlpool! Paddle to break free!',
@@ -5777,7 +5777,7 @@ const TXT = {
   pl: {
     over: 'Poziom 5', title: 'Latawiec Stasia', start: 'Lecimy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Wiatr porwał latawiec Stasia — razem z Łatką! Szybuj nad wsią, Narwią i lasem, przelatuj przez obręcze z chmur, omijaj balony i bociany, a na koniec wyląduj na Słonecznej Polanie, gdzie czeka Staś.',
-    keys: 'A / D lub ← → — skręt · S / ↓ — w górę · W / ↑ — nurkowanie (szybciej) · Spacja — hau! · M — muzyka',
+    keys: 'A / D lub ← → — skręt · S lub ↓ — w górę · W lub ↑ — nurkowanie (szybciej) · Spacja lub H — hau! · M — muzyka',
     keys_t: 'Lewy kciuk: na boki — skręt, do siebie (w dół) — wznoszenie, od siebie (w górę) — nurkowanie · przycisk — hau!',
     sub: (a, n, b, h, v) => `Obręcze ${a}/${n} · Kości ${b} · ${h} m · ${v} km/h`, next: (m) => `Następna obręcz: ${m} m`, land: (m) => `Słoneczna Polana: ${m} m`, bark: 'Hau!',
     h_start: 'Przelatuj przez obręcze z chmur. Nurkując, przyspieszasz.', h_thermal: 'Komin ciepłego powietrza — niesie w górę!', h_storm: 'Burza! Trzymaj kurs i nie daj się zepchnąć.',
@@ -5793,7 +5793,7 @@ const TXT = {
   en: {
     over: 'Level 5', title: 'Staś\'s Kite', start: 'Take off!', again: 'Again', menu: 'Menu',
     story: 'The wind has carried Staś\'s kite away — with Łatka hanging on! Glide over the village, the Narew and the forest, fly through the rings of cloud, dodge balloons and storks, and land on Słoneczna Polana where Staś is waiting.',
-    keys: 'A / D or ← → — turn · S / ↓ — climb · W / ↑ — dive (faster) · Space — woof! · M — music',
+    keys: 'A / D or ← → — turn · S or ↓ — climb · W or ↑ — dive (faster) · Space or H — woof! · M — music',
     keys_t: 'Left thumb: sideways — turn, pull down — climb, push up — dive · button — woof!',
     sub: (a, n, b, h, v) => `Rings ${a}/${n} · Bones ${b} · ${h} m · ${v} km/h`, next: (m) => `Next ring: ${m} m`, land: (m) => `Słoneczna Polana: ${m} m`, bark: 'Woof!',
     h_start: 'Fly through the rings of cloud. Diving makes you faster.', h_thermal: 'A thermal — warm air carries you up!', h_storm: 'A storm! Hold your course.',
@@ -6317,6 +6317,7 @@ function bark() { if (G.mode !== 'play' && G.mode !== 'win') return; if (audio.o
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'Enter') { if (G.mode === 'title') startGame(); else if (e.code === 'Space') bark(); e.preventDefault(); }
+  if (e.code === 'KeyH') bark();
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -6570,7 +6571,7 @@ const TXT = {
   pl: {
     over: 'Poziom 6', title: 'Zima nad Narwią', start: 'Zjeżdżamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętej Narwi biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
-    keys: 'A / D lub ← → — skręt · Spacja — podskok · S lub ↓ — hamulec · na lodzie: strzałki / WASD — bieg we wszystkie strony',
+    keys: 'A / D lub ← → — skręt · Spacja — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
     keys_t: 'Lewy kciuk — skręt (na lodzie: kierunek biegu) · łapa — podskok · „Stop" — hamulec',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do ogniska: ${m} m`, brake: 'Stop',
     h_start: 'Sanki same nabierają prędkości. Skręcaj, a przed zakrętem przyhamuj.', h_log: 'Kłoda w poprzek — podskocz!', h_ramp: 'Skocznia! W locie: ← → obrót, ↑ ↓ salto. Wyląduj prosto — seria udanych skoków mnoży punkty stylu.', h_aval: 'LAWINA! Nie hamuj — uciekaj!', h_bridge: 'Kładka nad strumieniem — trzymaj się środka.', h_fight: 'Bitwa na śnieżki! Omijaj kule — trafienie zasypuje ekran.', h_fork: 'Rozwidlenie! Szeroka droga jest łatwa, wąski skrót przez las — szybszy i pełen kości.', h_jump: 'W prawo zjazd na WIELKĄ SKOCZNIĘ! Nie hamuj na rozbiegu, a w locie kręć obroty i salta.', signJ: 'SKOCZNIA', h_chute: 'Lodowa rynna! Sanki pędzą i prawie nie skręcają.', h_deer: 'Sarny przebiegają przez trasę — przyhamuj!', h_crack: 'Lód pęka za Łatką! Biegnij i nie zatrzymuj się!',
@@ -6584,7 +6585,7 @@ const TXT = {
   en: {
     over: 'Level 6', title: 'Winter on the Narew', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Narew to the bonfire. Paws slip on the ice — brake and turn early!',
-    keys: 'A / D or ← → — steer · Space — hop · S or ↓ — brake · on the ice: arrows / WASD — run any way',
+    keys: 'A / D or ← → — steer · Space — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
     keys_t: 'Left thumb — steer (on the ice: where to run) · paw — hop · "Stop" — brake',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the bonfire: ${m} m`, brake: 'Stop',
     h_start: 'The sledge picks up speed by itself. Steer, and brake before the bends.', h_log: 'A log across the run — hop!', h_ramp: 'A kicker! In the air: ← → spin, ↑ ↓ flip. Land straight — a run of clean jumps multiplies the style points.', h_aval: 'AVALANCHE! Do not brake — run!', h_bridge: 'A footbridge over the stream — keep to the middle.', h_fight: 'Snowball fight! Dodge them — a hit snows up the screen.', h_fork: 'A fork! The wide way is easy, the narrow shortcut through the trees is faster and full of bones.', h_jump: 'To the right: the BIG JUMP! Do not brake on the run-up, and spin and flip in the air.', signJ: 'SKOCZNIA', h_chute: 'The ice chute! The sledge flies and hardly steers.', h_deer: 'Deer are crossing the run — brake!', h_crack: 'The ice is breaking behind Łatka! Run and do not stop!',
@@ -7156,9 +7157,9 @@ function stepSled(dt) {
   // ---- along the run: gravity down the slope, air drag, the brake digs in
   const ck = chuteK(G.s), fk = forkAt(G.s), lane = fk ? uc(fk, G.s) : 0; const LW = fk ? laneW(fk, G.s) : HS; G.inShort = !!fk && Math.abs(lane) > h * 0.55 && Math.abs(G.u - lane) < LW + 0.4 && (G.inShort || !G.bot && G.u * fk.off > 0 && Math.abs(G.u) > h * 0.6);      // on the lane's side of the run when it peels off: taken
   if (G.crash) { input.x = 0; G.v += (1.6 - G.v) * Math.min(1, dt * 3.5); }
-  else if (!G.air) G.v += (26 * sl + 15 * ck + (G.inShort ? (fk === FORKS[1] && G.s < JUMP ? 7.5 : 2.6) : 0) - 0.0085 * (1 - 0.88 * ck) * G.v * G.v - 0.35 - (brake ? 11 - 5 * ck : 0) - Math.abs(G.uv) * 0.12) * dt;
+  else if (!G.air) G.v += (26 * sl + 36 * ck + (G.inShort ? (fk === FORKS[1] && G.s < JUMP ? 7.5 : 2.6) : 0) - 0.0085 * (1 - 0.88 * ck) * G.v * G.v - 0.35 - (brake ? 11 - 5 * ck : 0) - Math.abs(G.uv) * 0.12) * dt;
   if (G.s > S1) G.v -= (1.2 + G.v * 0.3) * dt;                                                        // the sledge runs out on the ice
-  G.v = clamp(G.v, G.s > S1 ? 0 : G.crash ? 1 : 2.2, 34 + 30 * ck + (G.inShort && fk === FORKS[1] ? 6 : 0)); G.s += G.v * dt;
+  G.v = clamp(G.v, G.s > S1 ? 0 : G.crash ? 1 : 2.2, 34 + 43 * ck + (G.inShort && fk === FORKS[1] ? 6 : 0)); G.s += G.v * dt;
   if (ck > 0.2) hint('h_chute'); { const up = forkAt(G.s + 55); if (up && G.s < up.a + 30) hint(up === FORKS[1] ? 'h_jump' : 'h_fork'); }
   if (G.inShort) G.u += (uc(fk, G.s) - lane);                                                          // the lane carries the sledge along as it swings away and back
   // ---- sideways: steering, and the bends throw the sledge outwards
@@ -7345,7 +7346,7 @@ function dunk(q) {
 function step(dt) {
   G.t += dt; RU.uTime.value = G.t; flakeU.uT.value = G.t;
   const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
-  input.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x; input.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y; input.brake = !!(keys.KeyS || keys.ArrowDown || touch.brake || keys.ShiftLeft);
+  input.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x; input.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y; input.brake = !!(keys.KeyS || keys.ArrowDown || touch.brake || keys.ShiftLeft || keys.ShiftRight);
   if (G.phase === 'ice') input.brake = !!(touch.brake || keys.ShiftLeft || keys.ShiftRight);
   if (G.bot && play) bot();
   input.x = clamp(input.x, -1, 1); input.y = clamp(input.y, -1, 1);
@@ -7500,7 +7501,7 @@ const TXT = {
   pl: {
     over: 'Poziom 7', title: 'Kopalnia w piwnicy dziadka Lesława', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Za workami ziemniaków w piwnicy dziadka Lesława zaczynają się stare tory. Łatka i Mila wskakują do wózka i pędzą w głąb kopalni: przez sztolnie, kryształowe groty i nad podziemnym jeziorem — aż do światła.',
-    keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja — skok · S lub ↓ (trzymaj) — schyl się',
+    keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja, W lub ↑ — skok · S lub ↓ (trzymaj) — schyl się · M — muzyka',
     keys_t: 'Lewy kciuk — przechył i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
@@ -7513,7 +7514,7 @@ const TXT = {
   en: {
     over: 'Level 7', title: 'The Mine in Grandpa Lesław\'s Cellar', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Behind the potato sacks in grandpa Lesław\'s cellar an old railway begins. Łatka and Mila hop into the cart and race down into the mine: through galleries, crystal caverns and over an underground lake — all the way to daylight.',
-    keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space — jump · S or ↓ (hold) — duck',
+    keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space, W or ↑ — jump · S or ↓ (hold) — duck · M — music',
     keys_t: 'Left thumb — lean and switches · paw — jump · "Duck" (hold) — under a beam',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
@@ -8072,7 +8073,7 @@ function step(dt) {
       if (!keep && l.intensity < 0.6) { const free = near.find((c2) => !glowL.some((o) => o.userData.q === c2)); l.userData.q = free || null; l.intensity = 0; if (free) { l.position.set(free.x, free.y, free.z); l.color.setRGB(free.c[0] / 4, free.c[1] / 4, free.c[2] / 4); } } }); }
   hemi.intensity = lerp(lerp(0.32, 1.25, cav), 0.9, day); hemi.color.setRGB(lerp(lerp(0.55, 0.5, cav), 0.75, day), lerp(lerp(0.52, 0.62, cav), 0.86, day), lerp(lerp(0.5, 0.85, cav), 1, day)); sun.intensity = 3 * day; scene.environmentIntensity = lerp(0.1, 0.5, day);
   scene.fog.color.setRGB(lerp(lerp(0.04, 0.03, cav), 0.72, day), lerp(lerp(0.03, 0.05, cav), 0.84, day), lerp(lerp(0.02, 0.08, cav), 0.94, day)); scene.fog.density = lerp(lerp(0.034, 0.011, cav), 0.004, day); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = scene.fog.density;
-  renderer.toneMappingExposure = lerp(1.2, 0.95, day) + sm(END - 40, END - 8, G.s) * (1 - sm(END - 8, END + 20, G.s + (win ? 40 : 0))) * 1.4;      // dazzled for a moment at the mouth
+  renderer.toneMappingExposure = lerp(1.2, 0.95, day) + sm(END - 40, END - 8, G.s) * (1 - sm(END - 8, END + 20, G.s + (win ? 40 : 0))) * 0.4;      // a moment of glare at the mouth – mild, the eyes are not meant to hurt
   cartLight.intensity = lerp(40, 0, day) * (G.col === 1 ? 0.9 + Math.sin(G.t * 23) * 0.06 + Math.sin(G.t * 9.1) * 0.05 : 1);
   // ---- camera: right behind the cart in the galleries, swinging out wide in the caverns, rolling with the bends
   const sh = G.shake * G.shake * 0.35, tall = camera.aspect < 1 ? 1 : 0;

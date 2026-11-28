@@ -23,7 +23,7 @@ const TXT = {
   pl: {
     over: 'Poziom 5', title: 'Latawiec Stasia', start: 'Lecimy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Wiatr porwał latawiec Stasia — razem z Łatką! Szybuj nad wsią, Narwią i lasem, przelatuj przez obręcze z chmur, omijaj balony i bociany, a na koniec wyląduj na Słonecznej Polanie, gdzie czeka Staś.',
-    keys: 'A / D lub ← → — skręt · S / ↓ — w górę · W / ↑ — nurkowanie (szybciej) · Spacja — hau! · M — muzyka',
+    keys: 'A / D lub ← → — skręt · S lub ↓ — w górę · W lub ↑ — nurkowanie (szybciej) · Spacja lub H — hau! · M — muzyka',
     keys_t: 'Lewy kciuk: na boki — skręt, do siebie (w dół) — wznoszenie, od siebie (w górę) — nurkowanie · przycisk — hau!',
     sub: (a, n, b, h, v) => `Obręcze ${a}/${n} · Kości ${b} · ${h} m · ${v} km/h`, next: (m) => `Następna obręcz: ${m} m`, land: (m) => `Słoneczna Polana: ${m} m`, bark: 'Hau!',
     h_start: 'Przelatuj przez obręcze z chmur. Nurkując, przyspieszasz.', h_thermal: 'Komin ciepłego powietrza — niesie w górę!', h_storm: 'Burza! Trzymaj kurs i nie daj się zepchnąć.',
@@ -39,7 +39,7 @@ const TXT = {
   en: {
     over: 'Level 5', title: 'Staś\'s Kite', start: 'Take off!', again: 'Again', menu: 'Menu',
     story: 'The wind has carried Staś\'s kite away — with Łatka hanging on! Glide over the village, the Narew and the forest, fly through the rings of cloud, dodge balloons and storks, and land on Słoneczna Polana where Staś is waiting.',
-    keys: 'A / D or ← → — turn · S / ↓ — climb · W / ↑ — dive (faster) · Space — woof! · M — music',
+    keys: 'A / D or ← → — turn · S or ↓ — climb · W or ↑ — dive (faster) · Space or H — woof! · M — music',
     keys_t: 'Left thumb: sideways — turn, pull down — climb, push up — dive · button — woof!',
     sub: (a, n, b, h, v) => `Rings ${a}/${n} · Bones ${b} · ${h} m · ${v} km/h`, next: (m) => `Next ring: ${m} m`, land: (m) => `Słoneczna Polana: ${m} m`, bark: 'Woof!',
     h_start: 'Fly through the rings of cloud. Diving makes you faster.', h_thermal: 'A thermal — warm air carries you up!', h_storm: 'A storm! Hold your course.',
@@ -563,6 +563,7 @@ function bark() { if (G.mode !== 'play' && G.mode !== 'win') return; if (audio.o
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
   if (e.code === 'Space' || e.code === 'Enter') { if (G.mode === 'title') startGame(); else if (e.code === 'Space') bark(); e.preventDefault(); }
+  if (e.code === 'KeyH') bark();
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
   if (e.code.startsWith('Arrow')) e.preventDefault();

@@ -95,7 +95,7 @@ const CPS = [{ z: 1e9, p: [0, 5.3, 24.6] }, { z: -36, p: [0, 0.3, -41] }, { z: -
 // ------------------------------------------------------------------ input
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'Space') { P.jumpBuf = 0.14; e.preventDefault(); }
+  if (e.code === 'Space') { if (G.mode === 'title') startGame(); else P.jumpBuf = 0.14; e.preventDefault(); }
   if (e.code === 'KeyH' && G.mode === 'play') { audio.bark(); dog.bark(); }
   if (e.code === 'KeyP') document.body.classList.toggle('clean');
   if (e.code === 'KeyM' && audio.on) audio.toggleMusic();

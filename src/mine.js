@@ -23,7 +23,7 @@ const TXT = {
   pl: {
     over: 'Poziom 7', title: 'Kopalnia w piwnicy dziadka Lesława', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Za workami ziemniaków w piwnicy dziadka Lesława zaczynają się stare tory. Łatka i Mila wskakują do wózka i pędzą w głąb kopalni: przez sztolnie, kryształowe groty i nad podziemnym jeziorem — aż do światła.',
-    keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja — skok · S lub ↓ (trzymaj) — schyl się',
+    keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja, W lub ↑ — skok · S lub ↓ (trzymaj) — schyl się · M — muzyka',
     keys_t: 'Lewy kciuk — przechył i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
@@ -36,7 +36,7 @@ const TXT = {
   en: {
     over: 'Level 7', title: 'The Mine in Grandpa Lesław\'s Cellar', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Behind the potato sacks in grandpa Lesław\'s cellar an old railway begins. Łatka and Mila hop into the cart and race down into the mine: through galleries, crystal caverns and over an underground lake — all the way to daylight.',
-    keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space — jump · S or ↓ (hold) — duck',
+    keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space, W or ↑ — jump · S or ↓ (hold) — duck · M — music',
     keys_t: 'Left thumb — lean and switches · paw — jump · "Duck" (hold) — under a beam',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
@@ -595,7 +595,7 @@ function step(dt) {
       if (!keep && l.intensity < 0.6) { const free = near.find((c2) => !glowL.some((o) => o.userData.q === c2)); l.userData.q = free || null; l.intensity = 0; if (free) { l.position.set(free.x, free.y, free.z); l.color.setRGB(free.c[0] / 4, free.c[1] / 4, free.c[2] / 4); } } }); }
   hemi.intensity = lerp(lerp(0.32, 1.25, cav), 0.9, day); hemi.color.setRGB(lerp(lerp(0.55, 0.5, cav), 0.75, day), lerp(lerp(0.52, 0.62, cav), 0.86, day), lerp(lerp(0.5, 0.85, cav), 1, day)); sun.intensity = 3 * day; scene.environmentIntensity = lerp(0.1, 0.5, day);
   scene.fog.color.setRGB(lerp(lerp(0.04, 0.03, cav), 0.72, day), lerp(lerp(0.03, 0.05, cav), 0.84, day), lerp(lerp(0.02, 0.08, cav), 0.94, day)); scene.fog.density = lerp(lerp(0.034, 0.011, cav), 0.004, day); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = scene.fog.density;
-  renderer.toneMappingExposure = lerp(1.2, 0.95, day) + sm(END - 40, END - 8, G.s) * (1 - sm(END - 8, END + 20, G.s + (win ? 40 : 0))) * 1.4;      // dazzled for a moment at the mouth
+  renderer.toneMappingExposure = lerp(1.2, 0.95, day) + sm(END - 40, END - 8, G.s) * (1 - sm(END - 8, END + 20, G.s + (win ? 40 : 0))) * 0.4;      // a moment of glare at the mouth – mild, the eyes are not meant to hurt
   cartLight.intensity = lerp(40, 0, day) * (G.col === 1 ? 0.9 + Math.sin(G.t * 23) * 0.06 + Math.sin(G.t * 9.1) * 0.05 : 1);
   // ---- camera: right behind the cart in the galleries, swinging out wide in the caverns, rolling with the bends
   const sh = G.shake * G.shake * 0.35, tall = camera.aspect < 1 ? 1 : 0;

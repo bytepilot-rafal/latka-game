@@ -23,7 +23,7 @@ const TXT = {
   pl: {
     over: 'Poziom 4', title: 'Spływ Narwią', start: 'Odbijamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Łatka i Mila płyną pontonem od mostu w Serocku aż na plażę. Steruj, wiosłuj, omijaj skały, kłody i kajakarzy — i nie daj się wciągnąć wirom!',
-    keys: 'A / D lub ← → — ster · ↑, W lub Spacja (można trzymać) — wiosło · M — muzyka',
+    keys: 'A / D lub ← → — ster · Spacja, W lub ↑ (można trzymać) — wiosło · M — muzyka',
     keys_t: 'Lewy kciuk w lewo / w prawo — ster · przycisk (można trzymać) — wiosło',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do plaży: ${m} m`, paddle: 'Wiosło',
     h_start: 'Nurt niesie ponton. Steruj na boki; trzymaj wiosło, żeby płynąć szybciej.', h_lane: 'Bystry nurt — tu płynie się szybciej!', h_whirl: 'Wir! Wiosłuj, żeby się wyrwać!',
@@ -37,7 +37,7 @@ const TXT = {
   en: {
     over: 'Level 4', title: 'Down the Narew', start: 'Cast off!', again: 'Again', menu: 'Menu',
     story: 'Łatka and Mila ride a raft from the bridge in Serock all the way to the beach. Steer, paddle, dodge rocks, logs and kayakers — and stay out of the whirlpools!',
-    keys: 'A / D or ← → — steer · ↑, W or Space (hold) — paddle · M — music',
+    keys: 'A / D or ← → — steer · Space, W or ↑ (hold) — paddle · M — music',
     keys_t: 'Left thumb left / right — steer · button (hold) — paddle',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the beach: ${m} m`, paddle: 'Paddle',
     h_start: 'The current carries the raft. Steer sideways; hold the paddle to go faster.', h_lane: 'Fast water — the raft speeds up here!', h_whirl: 'A whirlpool! Paddle to break free!',

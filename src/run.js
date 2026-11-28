@@ -23,7 +23,7 @@ const TXT = {
   pl: {
     over: 'Poziom 2', title: 'Pościg za Milą', start: 'Biegnij!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Kotka Mila zwiała ulicą Pogodną! Biegnij za nią, zbieraj kości i omijaj przeszkody. Złap ją trzy razy, zanim stracisz wszystkie łapki.',
-    keys: '← → zmiana toru · ↑ / Spacja — skok · ↓ — ślizg · M — muzyka',
+    keys: 'A / D lub ← → — zmiana toru · Spacja, W lub ↑ — skok · S lub ↓ — ślizg · M — muzyka',
     keys_t: 'Przesuń palcem: w lewo / w prawo — tor · w górę — skok · w dół — ślizg',
     hint: 'Kości przybliżają cię do Mili. Każde potknięcie daje jej przewagę!',
     mila: (m) => `Mila: ${m} m`, stage: (n) => `Etap ${n}/3`, bones: (n) => `Kości: ${n}`,
@@ -39,7 +39,7 @@ const TXT = {
   en: {
     over: 'Level 2', title: 'Chasing Mila', start: 'Run!', again: 'Again', menu: 'Menu',
     story: 'Mila the cat has bolted down Pogodna Street! Run after her, collect bones and dodge what is in the way. Catch her three times before you lose all your paws.',
-    keys: '← → change lane · ↑ / Space — jump · ↓ — slide · M — music',
+    keys: 'A / D or ← → — change lane · Space, W or ↑ — jump · S or ↓ — slide · M — music',
     keys_t: 'Swipe: left / right — lane · up — jump · down — slide',
     hint: 'Bones bring you closer to Mila. Every stumble gives her a head start!',
     mila: (m) => `Mila: ${m} m`, stage: (n) => `Stage ${n}/3`, bones: (n) => `Bones: ${n}`,
