@@ -680,7 +680,7 @@ function stepSled(dt) {
   const head = Math.atan(headAt(G.s) + (G.inShort ? (uc(fk, G.s + 1) - uc(fk, G.s - 1)) / 2 : 0) + G.uv / Math.max(G.v, 6)) - G.trick; G.spin = Math.max(0, G.spin - dt * 1.1);
   if (G.crash) crashStep(dt);
   // the sledge lies on the ground under both ends of its runners, so it neither digs in where the slope changes nor hangs in the air; in the chute it banks with the wall
-  const gF = surfAt(G.s + 0.8, G.u), gB = surfAt(G.s - 0.7, G.u), lift = G.air ? 0 : Math.max(0, (gF + gB) / 2 - gy) + 0.1 * ck, bank = Math.atan(2 * (0.014 + 0.2 * ck) * G.u * (G.s < S1 - 30 ? 1 : 0)) * (G.air ? 0.3 : 1);
+  const gF = surfAt(G.s + 0.8, G.u), gB = surfAt(G.s - 0.7, G.u), lift = G.air ? 0 : Math.max(0, (gF + gB) / 2 - gy) + 0.1 * ck, bu = fk && Math.abs(G.u - lane) - LW < Math.abs(G.u) - half(G.s) ? clamp(G.u - lane, -LW, LW) : clamp(G.u, -half(G.s), half(G.s)), bank = Math.atan(2 * (0.014 + 0.2 * ck) * bu * (G.s < S1 - 30 ? 1 : 0)) * (G.air ? 0.3 : 1);      // the cross-slope under the runners: on a shortcut that is the shortcut's own trough, not the main run's
   G.pitch = (G.pitch === undefined ? Math.atan(sl) : G.pitch) + ((G.air ? clamp(-G.vy / Math.max(G.v, 8), -0.5, 0.6) : Math.atan((gB - gF) / 1.5)) - (G.pitch === undefined ? Math.atan(sl) : G.pitch)) * Math.min(1, dt * 14);
   sled.position.set(X, G.y + 0.03 + lift, Z); sled.rotation.set(G.pitch + (brake && !G.air ? -0.05 : 0) + G.flip, Math.PI - head + G.spin * G.spin * 12.56, -bank - G.uv * (0.035 + 0.03 * ck) + (G.inv > 0 ? Math.sin(G.t * 30) * 0.05 : 0));
   // ---- off the sledge once it has slid to a stop on the ice
@@ -921,7 +921,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__sled = { G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
+  window.__sled = { get sled() { return sled; }, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, phase: G.phase, s: +prog().toFixed(0), u: +G.u.toFixed(1), v: +G.v.toFixed(1), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
