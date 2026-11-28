@@ -27,7 +27,7 @@ const TXT = {
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
     h_gap: 'Przerwa w torze — skacz!', h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
-    cueJump: '▲ SKACZ', cueDuck: '▼ SCHYL SIĘ', hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
+    boost: 'TURBO! Trzymaj się!', h_boost: 'Błyskawica nad torem! Podskocz po nią, a wózek przyspieszy.', cueJump: '▲ SKACZ', cueDuck: '▼ SCHYL SIĘ', hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
     k_place: 'Kopalnia', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Na powierzchni!', winX: (t, b, s) => `Wózek wystrzelił ze zbocza prosto w stóg siana w ogrodzie dziadka Lesława. Czas: ${t} · kości: ${b}. ${s}`,
     loseT: 'Koniec jazdy…', loseX: (m) => `Wózek utknął ${m} m przed wyjściem. Dziadek Lesław zejdzie z latarką — spróbuj jeszcze raz!`,
@@ -40,7 +40,7 @@ const TXT = {
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
     h_gap: 'A gap in the track — jump!', h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
-    cueJump: '▲ JUMP', cueDuck: '▼ DUCK', hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
+    boost: 'TURBO! Hold on!', h_boost: 'A lightning bolt over the track! Jump for it and the cart speeds up.', cueJump: '▲ JUMP', cueDuck: '▼ DUCK', hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
     k_place: 'The mine', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Out in the open!', winX: (t, b, s) => `The cart shot out of the hillside straight into the haystack in grandpa Lesław's garden. Time: ${t} · bones: ${b}. ${s}`,
     loseT: 'End of the ride…', loseX: (m) => `The cart is stuck ${m} m short of the exit. Grandpa Lesław will come down with a torch — try again!`,
@@ -88,7 +88,7 @@ const G = { mode: 'load', t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 
 const keys = {}, touch = { x: 0, duck: false }, input = { x: 0, duck: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, cart, cartLight, boneMesh, tiltEl, sky;
-const obs = [], items = [], glow = [], glowL = [], boulders = [], bats = [], people = [], puppies = [];
+const boosts = [], obs = [], items = [], glow = [], glowL = [], boulders = [], bats = [], people = [], puppies = [];
 const dummy = new THREE.Object3D(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpC = new THREE.Color();
 const SUN = new THREE.Vector3(0.35, 0.62, -0.7).normalize();
 const P3 = (s, br, out = tmpV) => out.set(px(s, br), py(s, br), -s);
@@ -207,6 +207,10 @@ function buildMine() {
     FORKS.forEach((f, i) => { const s = f.a - 6, left = f.off < 0, tx = canvasTex(256, 96, (c, w, h) => { c.fillStyle = '#6b4a2e'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffe9a8'; c.font = 'bold 60px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(left ? '←  ↑' : '↑  →', w / 2, h / 2 + 4); }, 1, 1), m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.56), new THREE.MeshBasicMaterial({ map: tx })); m.position.set(px(s, 0) + (left ? -1.5 : 1.5), py(s, 0) + 2.2, -s); scene.add(m); void i; }); }
   // ---- bones along the rails: plain ones, high ones over the gaps and the rocks, low ones under the beams
   { const Rb = rng(19); for (let s = 30; s < END - 6; s += 4.2) { const fk = forkAt(s); for (const br of fk ? [0, fk] : [0]) { if (Rb() < (br ? 0.05 : 0.38)) continue; const o = obs.find((q) => q.br === br && s > q.s - 3 && s < q.s + (q.len || 0) + 3); items.push({ s, br, h: !o ? 0.95 : o.type === 'beam' ? 0.75 : 1.9 }); } } for (const it of items) it.got = false; }
+  { const sh = new THREE.Shape(); [[0.1, 0.5], [-0.22, -0.04], [-0.02, -0.04], [-0.12, -0.5], [0.24, 0.08], [0.03, 0.08]].forEach((q, i) => (i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1]))); const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04), bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6) });
+    const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'), gr = hx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(160,240,255,0.9)'); gr.addColorStop(0.35, 'rgba(60,180,255,0.35)'); gr.addColorStop(1, 'rgba(40,140,255,0)'); hx.fillStyle = gr; hx.fillRect(0, 0, 64, 64); const hm = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const clear = (s2, br) => !obs.some((o) => o.br === br && s2 > o.s - 16 && s2 < o.s + (o.len || 0) + 12) && !FORKS.some((f) => Math.abs(s2 - f.a) < 14 || Math.abs(s2 - f.b) < 10);
+    for (let s2 = 150; s2 < END - 120; s2 += 92) { let ss = s2; for (let k = 0; k < 14 && !clear(ss, 0); k++) ss += 6; if (!clear(ss, 0)) continue; const g = new THREE.Group(), m = new THREE.Mesh(bg, bm), sp = new THREE.Sprite(hm); sp.scale.setScalar(3.2); g.add(m, sp); P3(ss, 0, g.position); g.position.y += 2.25; scene.add(g); boosts.push({ g, m, s: ss, br: 0, got: false }); glow.push({ x: g.position.x, y: g.position.y, z: g.position.z, c: [0.8, 3, 4], lamp: true, boost: boosts[boosts.length - 1] }); } }
   boneMesh = new THREE.InstancedMesh((() => { const B = new Builder(6); const g = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6); g.rotateZ(Math.PI / 2); B.add(g, 0xfff3d0, 0, 0, 0); for (const sx of [-1, 1]) for (const sy of [-1, 1]) B.blob(0.075, sx * 0.17, sy * 0.05, 0, 0xfff3d0); return B.mesh().geometry; })(), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 1.7, 0.5) }), 80); boneMesh.frustumCulled = false; scene.add(boneMesh);
   // ---- grandpa's cellar, where it all starts: brick walls, a flagged floor, joists overhead, stairs up to the house,
   //      a small window, shelves of preserves, barrels, potatoes, coal – and behind it all an arch into the dark
@@ -352,7 +356,7 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; t
 const SEAT = [[0, 0.74, 0.36], [0, 0.78, -0.42]];
 function reset() {
   Object.assign(G, { t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 0, tiltT: 0, duck: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, places: 0, streak: 0, streakT: 0, col: 0, colS: 0, lookBack: 0, fall: 0, forkDone: 0, fly: 0, clack: 0, batT: 0, landed: false }); G.hints.clear();
-  for (const it of items) it.got = false; for (const b of boulders) { b.on = false; b.m.visible = false; } for (const b of bats) b.g.visible = false;
+  for (const it of items) it.got = false; for (const q of boosts) { q.got = false; q.g.visible = true; } G.boost = 0; for (const b of boulders) { b.on = false; b.m.visible = false; } for (const b of bats) b.g.visible = false;
   cart.add(dog.root); dog.root.position.set(...SEAT[0]); dog.root.rotation.set(0, 0, 0); cart.add(cat.root); cat.root.position.set(...SEAT[1]); cat.root.rotation.set(0, 0, 0); cart.visible = true;
   puppies.forEach((p, i) => { p.x = HAY.x + 5.5 + (i % 2) * 1.2; p.s = HAY.s + 1.5 + i * 1.1; });
 }
@@ -379,11 +383,12 @@ function gotBone(x, y, z) { G.bones++; G.streak = G.streakT > 0 ? G.streak + 1 :
 function stepRide(dt) {
   const prevS = G.s, br = G.br, slope = dyAt(G.s, br);
   // ---- speed: the gradient pulls, the cart always keeps rolling
-  G.v += (9.8 * -slope * 1.05 + 2.3 - 0.0118 * G.v * G.v) * dt; G.v = clamp(G.v, G.s < 14 ? 3 : 7.5, 31); G.s += G.v * dt;
+  G.boost = Math.max(0, (G.boost || 0) - dt); const bk = Math.min(1, G.boost / 0.6);                    // a bolt caught in the air: a few seconds of far more speed
+  G.v += (9.8 * -slope * 1.05 + 2.3 + 16 * bk - 0.0118 * (1 - 0.45 * bk) * G.v * G.v) * dt; G.v = clamp(G.v, G.s < 14 ? 3 : 7.5, 31 + 11 * bk); G.s += G.v * dt;
   // ---- switches: holding towards the side track when the points are reached takes it
   for (let i = 0; i < 2; i++) { const f = FORKS[i]; if (G.s > f.a - 60 && G.s < f.a) hint('h_fork'); if (prevS < f.a && G.s >= f.a) { const want = input.x * Math.sign(f.off) > 0.3; G.br = want && !G.bot ? i + 1 : 0; pick(T((G.br ? f.off < 0 : f.off > 0) ? 'left_t' : 'right_t')); if (audio.on) { audio.tone(300, 0.08, 'square', 0.1); audio.burst(1200, 2, 0.1, 0.25, 'bandpass'); } } if (prevS < f.b && G.s >= f.b) G.br = 0; }
   // ---- leaning: a bend throws the cart outwards; lean into it, or over it goes
-  const force = G.v * G.v * curveAt(G.s, G.br) * 0.2, lean = input.x;                                     // + is thrown to the right
+  const force = G.v * G.v * curveAt(G.s, G.br) * 0.2 * (1 - 0.35 * bk), lean = input.x;                                     // + is thrown to the right
   { const out = -force, tgt = out + lean * 0.95; G.tilt += (tgt - G.tilt) * Math.min(1, dt * 4.2); }       // out: which way the bend tips the cart; leaning the other way cancels it
   if (Math.abs(force) > 0.55) hint('h_lean');
   if (Math.abs(G.tilt) > 1 && G.jy <= 0) { G.tiltT += dt; if (G.tiltT > 0.28 && G.inv <= 0 && !G.noHit) hurt('derail'); } else G.tiltT = Math.max(0, G.tiltT - dt * 2);
@@ -396,6 +401,8 @@ function stepRide(dt) {
     if (o.type === 'gap') { if (G.s > o.s + 0.35 && G.s < o.s + o.len - 0.35 && G.jy <= 0.02) { hurt('fell'); G.s = o.s + o.len + 2.5; G.jy = 0; G.vy = 0; } }
     else if (prevS < o.s && G.s >= o.s) { if (o.type === 'beam' ? G.duck < 0.6 || G.jy > 0.25 : G.jy < 0.42) hurt('hit'); } }
   { let cue = ''; for (const o of obs) { if (o.br !== G.br || o.s <= G.s || o.s > G.s + 40) continue; const d = o.s - G.s; if (d < G.v * 1.25 + 2) cue = o.type === 'beam' ? 'cueDuck' : 'cueJump'; break; } if (cue !== G.cueK) { G.cueK = cue; if (cue) { G.cue.textContent = T(cue); G.cue.style.background = cue === 'cueDuck' ? '#7fd0ff' : '#ffc93c'; } G.cue.style.opacity = cue ? 1 : 0; } }
+  for (const q of boosts) { if (q.got || q.br !== G.br) continue; if (q.s > G.s && q.s < G.s + 60) hint('h_boost'); if (Math.abs(q.s - G.s) < 1.5 && G.jy > 0.55) { q.got = true; q.g.visible = false; G.boost = 3.6; G.shake = Math.max(G.shake, 0.4); pick(T('boost')); buzz([30, 30, 90]); if (audio.on) { audio.whoosh(); audio.pickup('mirror'); audio.tone(880, 0.25, 'sawtooth', 0.08, 1.8); } for (let k = 0; k < 30; k++) pAdd.spawn(q.g.position.x, q.g.position.y, q.g.position.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, -G.v + (Math.random() - 0.5) * 6, 0.5, 0.2, 0.02, 1.4, 4, 6, 1, 0, 1); } }
+  if (G.boost > 0 && Math.random() < dt * 80) { cart.updateMatrixWorld(); cart.localToWorld(tmpV.set((Math.random() - 0.5) * 0.9, 0.3 + Math.random() * 0.6, -0.9)); pAdd.spawn(tmpV.x, tmpV.y, tmpV.z, (Math.random() - 0.5), Math.random(), G.v * 0.4, 0.4, 0.22, 0.02, 1.2, 3.6, 6, 1, 0, 1); }
   // ---- bones
   const hy = G.jy + 0.95 - G.duck * 0.2; for (const it of items) { if (it.got || it.br !== G.br || it.s < G.s - 2 || it.s > G.s + 2) continue; if (Math.abs(it.s - G.s) < 1.1 && Math.abs(it.h - hy) < 0.85) { it.got = true; P3(it.s, it.br); gotBone(tmpV.x, tmpV.y + it.h, tmpV.z); } }
   // ---- places
@@ -452,12 +459,13 @@ function step(dt) {
   if (play && !G.batT && G.s > CAV[0].a + 30) { G.batT = 0.001; if (audio.on) for (let k = 0; k < 4; k++) audio.tone(2400 + k * 300, 0.06, 'square', 0.03, 0.6, k * 0.09); }
   if (G.batT) { G.batT += dt; for (const b of bats) { const s = CAV[0].a + 95 - G.batT * b.sp * 4 + b.ph * 3, fl = Math.sin(G.t * 22 + b.ph); b.g.visible = G.batT < 7 && s > G.s - 12; b.g.position.set(px(s, 0) + b.ox + Math.sin(G.t * 3 + b.ph) * 0.8, py(s, 0) + b.oy + Math.sin(G.t * 4 + b.ph * 2) * 0.5, -s); b.g.rotation.y = 0; b.wl.rotation.z = -fl * 0.9; b.wr.rotation.z = fl * 0.9; } }
   // ---- bones
+  for (const q of boosts) if (!q.got) { q.m.rotation.y = G.t * 3; q.g.position.y += Math.sin(G.t * 3 + q.s) * 0.003; }
   let n = 0; for (const it of items) { if (it.got || n >= 80 || it.s < G.s - 4 || it.s > G.s + 90) continue; if (it.br && forkAt(it.s) !== it.br) continue; P3(it.s, it.br, dummy.position); dummy.position.y += it.h + Math.sin(G.t * 3 + it.s) * 0.05; dummy.rotation.set(0.3, G.t * 3 + it.s * 0.4, 0.5); dummy.scale.setScalar(1.5); dummy.updateMatrix(); boneMesh.setMatrixAt(n++, dummy.matrix); }
   boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true;
   pAdd.update(dt); pAlpha.update(dt);
   // ---- light: the nearest glowing things lend their colour; near the mouth the day pours in
   const day = sm(END - 70, END + 4, G.s) * (win ? 1 : 1), cav = sm(4, 12, caveR(G.s));
-  { G.glowT = (G.glowT || 0) - dt; if (G.glowT <= 0) { G.glowT = 0.25; const cs = G.s + 9; G.near = glow.filter((q) => Math.abs(-q.z - cs) < 42).sort((p2, q) => Math.abs(-p2.z - cs) - Math.abs(-q.z - cs)).slice(0, 5); }
+  { G.glowT = (G.glowT || 0) - dt; if (G.glowT <= 0) { G.glowT = 0.25; const cs = G.s + 9; G.near = glow.filter((q) => Math.abs(-q.z - cs) < 42 && !(q.boost && q.boost.got)).sort((p2, q) => Math.abs(-p2.z - cs) - Math.abs(-q.z - cs)).slice(0, 5); }
     const near = G.near || [];
     glowL.forEach((l) => { const q = l.userData.q, keep = q && near.includes(q), want = keep ? (q.lamp ? 26 : 150) * (1 - day) : 0; l.intensity += (want - l.intensity) * Math.min(1, dt * (keep ? 2.2 : 3.5));
       if (!keep && l.intensity < 0.6) { const free = near.find((c2) => !glowL.some((o) => o.userData.q === c2)); l.userData.q = free || null; l.intensity = 0; if (free) { l.position.set(free.x, free.y, free.z); l.color.setRGB(free.c[0] / 4, free.c[1] / 4, free.c[2] / 4); } } }); }
@@ -473,7 +481,7 @@ function step(dt) {
   else { const back = 4.6 + tall * 2.2 + G.v * 0.06 + cav * 5.5, up = 2.05 + tall * 0.6 + cav * 2.6, cs = G.s - back, bk = G.br && forkAt(cs) === G.br ? G.br : forkAt(cs) ? G.br : 0;
     P3(cs, bk); tmpV.y += up + G.jy * 0.45; tmpV.x += cav * Math.sin(G.t * 0.25) * 1.5; camera.position.lerp(tmpV, Math.min(1, dt * 8)); camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
     const ls = G.s + 7 + cav * 4; P3(ls, forkAt(ls) === G.br ? G.br : 0, tmpV2); tmpV2.y += 1.0 + G.jy * 0.3 - cav * 1.2; camera.lookAt(tmpV2); camera.rotateZ(G.tilt * 0.16 - curveAt(G.s, G.br) * G.v * 0.5); }
-  const fov = 66 + (tall ? 8 : 0) + (play ? clamp((G.v - 12) * 0.9, 0, 16) : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+  const fov = 66 + (tall ? 8 : 0) + (play ? clamp((G.v - 12) * 0.9, 0, 16) + Math.min(1, (G.boost || 0) / 0.6) * 9 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   G.dustU.uT.value = G.t; G.dustU.uCam.value.copy(camera.position); G.dustU.uSize.value = renderer.domElement.height / 700; G.dustU.uK.value = 1 - day;
   sky.position.copy(camera.position); sun.target.position.set(HAY.x, HAY.y, -HAY.s + 10); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   hud(); if (hintT > 0) { hintT -= dt; if (hintT <= 0) $('hint').style.opacity = 0; } if (pickT > 0) { pickT -= dt; if (pickT <= 0) $('pick').style.opacity = 0; }
