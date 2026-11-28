@@ -12,7 +12,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildSky } from './sky.js';
 import { Particles, beamMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
-import './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
+import {} from './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
 
 const DAY = 360; // seconds of daylight
 

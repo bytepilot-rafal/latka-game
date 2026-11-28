@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261128-230722';
+  window.BUILD = '20261128-230831';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -2500,7 +2500,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildSky } from './sky.js';
 import { Particles, beamMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
-import './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
+import {} from './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
 
 const DAY = 360; // seconds of daylight
 
@@ -4472,7 +4472,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
 import { Particles, fogUniforms, glowMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
-import './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
+import {} from './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
 import { makeUniforms, patchMat, plantTrees, leafBlob } from './real.js';
 
 const $ = (id) => document.getElementById(id);
