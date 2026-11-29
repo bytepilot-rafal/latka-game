@@ -11,6 +11,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
+import { TILT, askTilt } from './tilt.js';
 import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -24,7 +25,7 @@ const TXT = {
     over: 'Poziom 7', title: 'Kopalnia w piwnicy dziadka Lesława', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Za workami ziemniaków w piwnicy dziadka Lesława zaczynają się stare tory. Łatka i Mila wskakują do wózka i pędzą w głąb kopalni: przez sztolnie, kryształowe groty i nad podziemnym jeziorem — aż do światła.',
     keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja, W lub ↑ — skok · S lub ↓ (trzymaj) — schyl się · M — muzyka',
-    keys_t: 'Lewy kciuk — przechył i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
+    keys_t: 'Przechyl telefon — przechył wózka i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
     h_gap: 'Przerwa w torze — skacz!', h_swing: 'Wahadło! Schyl się, kiedy kloc jest nad torem.', h_tub: 'Wagonik toczy się przed wami — przeskocz go!', colBar: (m) => `ZAWAŁ · ${m} m`, h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
@@ -37,7 +38,7 @@ const TXT = {
     over: 'Level 7', title: 'The Mine in Grandpa Lesław\'s Cellar', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Behind the potato sacks in grandpa Lesław\'s cellar an old railway begins. Łatka and Mila hop into the cart and race down into the mine: through galleries, crystal caverns and over an underground lake — all the way to daylight.',
     keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space, W or ↑ — jump · S or ↓ (hold) — duck · M — music',
-    keys_t: 'Left thumb — lean and switches · paw — jump · "Duck" (hold) — under a beam',
+    keys_t: 'Tilt the phone — lean and switches · paw — jump · "Duck" (hold) — under a beam',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
     h_gap: 'A gap in the track — jump!', h_swing: 'A swinging log! Duck when it is over the rails.', h_tub: 'A tub is rolling ahead of you — jump over it!', colBar: (m) => `CAVE-IN · ${m} m`, h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
@@ -89,6 +90,7 @@ const caveR = (s) => { let r = 3.15; for (const c of CAV) r = Math.max(r, lerp(3
 const forkAt = (s) => (s > FORKS[0].a && s < FORKS[0].b ? 1 : s > FORKS[1].a && s < FORKS[1].b ? 2 : 0);
 
 const G = { mode: 'load', t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 0, tiltT: 0, duck: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, hints: new Set(), bot: false, places: 0, streak: 0, streakT: 0, col: 0, colS: 0, noHit: false };
+let touchShown = null;
 const keys = {}, touch = { x: 0, duck: false }, input = { x: 0, duck: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, cart, cartLight, boneMesh, tiltEl, sky;
@@ -447,6 +449,7 @@ function reset() {
 }
 function startGame() {
   if (G.mode !== 'title') return;
+  if (isTouch) askTilt();
   audio.start(); G.mode = 'play'; G.v = 3; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1; if (tiltEl) tiltEl.style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p0')); hint('h_start'); } }, 600); audio.bark(); dog.bark(); setTimeout(() => audio.meow(), 500);
 }
@@ -530,7 +533,8 @@ function placeCart(s, br, jy) {
 function step(dt) {
   G.t += dt; RU.uTime.value = G.t;
   const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
-  input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, -1, 1); input.duck = !!(keys.KeyS || keys.ArrowDown || touch.duck);
+  if (isTouch && touchShown !== play) { touchShown = play; $('touch').classList.toggle('on', play); }
+  input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x + (TILT.on ? TILT.x : 0), -1, 1); input.duck = !!(keys.KeyS || keys.ArrowDown || touch.duck);
   if (G.bot && play) bot();
   G.inv = Math.max(0, G.inv - dt); G.streakT -= dt; G.shake = Math.max(0, G.shake - dt * 1.5);
   if (play) { G.time += dt; stepRide(dt); }
@@ -633,7 +637,7 @@ function frame(now) {
   fpsAcc += dt; fpsN++; if (fpsAcc > 2.5) { if (fpsAcc / fpsN > 0.03 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio * 0.85); resize(); } fpsAcc = 0; fpsN = 0; }
 }
 async function boot() {
-  document.body.classList.add('sled'); if (isTouch) document.body.classList.add('touch');
+  document.body.classList.add('sled', 'cart'); if (isTouch) document.body.classList.add('touch');
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildMine(); buildCart();

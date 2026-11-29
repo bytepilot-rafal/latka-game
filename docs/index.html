@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261129-120028';
+  window.BUILD = '20261129-121738';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -123,6 +123,10 @@
   #bJump { right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; }
   #bBark { right: calc(132px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 62px; height: 62px; font-size: 15px; font-style: italic; }
   #bMusic { right: calc(16px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 21px; }
+  body.sled.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
+  body.tilt #joyZone { display: none; }
+  body.sled.tilt:not(.cart) #bBark { display: none; }
+  body.cart.tilt #bBark { right: auto; left: calc(26px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 16px; }
   #bMusic.off { opacity: .45; text-decoration: line-through; }
   body.touch #relics { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); gap: 5px; }
   body.touch .slot { width: 36px; height: 36px; }
@@ -266,6 +270,39 @@ document.addEventListener('pointerdown', (e) => {
   if (!e.target || !e.target.closest || !e.target.closest('#title h1')) return;
   const now = performance.now(); taps = now - tapT < 600 ? taps + 1 : 1; tapT = now; if (taps >= 5) { taps = 0; setTest(!TEST.on); }
 });
+
+</script>
+<script type="text/plain" id="m-tilt">
+// Steering by tilting the phone, for the levels that ask for it (the sledge and the mine cart).
+// askTilt() has to be called from a tap (iOS only hands out the motion sensors after asking the player, and only then);
+// once the first real reading arrives TILT.on turns true and the body gets the class "tilt", which hides the joystick.
+// If the phone has no sensor, or the player says no, nothing changes and the on-screen joystick stays.
+// TILT.x: -1 (left side down) … 1 (right side down), like turning a steering wheel; full lock at about 24 degrees.
+// TILT.y: -1 (top edge towards the player) … 1 (top edge away), measured from how the phone was held when
+// calibrate() was last called. Works whichever way round the phone is held, upright or on its side.
+export const TILT = { on: false, x: 0, y: 0 };
+const D = Math.PI / 180, dead = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
+let asked = false, p0 = null, fx = 0, fy = 0, last = 0;
+function onTilt(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const b = e.beta * D, g = e.gamma * D, ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b), uz = Math.cos(b) * Math.cos(g);      // which way is up, in the phone's own axes
+  const a = ((screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : +window.orientation || 0)) * D;
+  const sr = ux * Math.cos(a) - uy * Math.sin(a), su = ux * Math.sin(a) + uy * Math.cos(a);      // the same, across and up the screen as it is shown now
+  const roll = Math.asin(Math.max(-1, Math.min(1, -sr))) / D, pitch = Math.atan2(uz, su) / D;      // pitch: 0 held upright, 90 lying flat
+  if (p0 === null) p0 = pitch; let dp = pitch - p0; if (dp > 180) dp -= 360; if (dp < -180) dp += 360;
+  const now = performance.now(), k = last ? Math.min(1, (now - last) / 70) : 1; last = now;      // a light smoothing: shaky hands, noisy sensors
+  fx += (roll - fx) * k; fy += (dp - fy) * k;
+  TILT.x = dead(Math.max(-1, Math.min(1, fx / 24)), 0.07); TILT.y = dead(Math.max(-1, Math.min(1, fy / 22)), 0.22);
+  if (!TILT.on) { TILT.on = true; document.body.classList.add('tilt'); }
+}
+export function calibrate() { p0 = null; fy = 0; }
+export function askTilt() {
+  calibrate(); if (asked || typeof window.DeviceOrientationEvent === 'undefined') return; asked = true;
+  const go = () => window.addEventListener('deviceorientation', onTilt);
+  const E = window.DeviceOrientationEvent;
+  if (typeof E.requestPermission === 'function') E.requestPermission().then((r) => { if (r === 'granted') go(); else asked = false; }).catch(() => { asked = false; });
+  else go();
+}
 
 </script>
 <script type="text/plain" id="m-textures">
@@ -6562,6 +6599,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
+import { TILT, askTilt } from './tilt.js';
 import { makeUniforms, patchMat, daySky } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -6575,7 +6613,7 @@ const TXT = {
     over: 'Poziom 6', title: 'Zima nad Narwią', start: 'Zjeżdżamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętym Zalewie Zegrzyńskim biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
     keys: 'A / D lub ← → — skręt · Spacja, W lub ↑ — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
-    keys_t: 'Lewy kciuk — skręt (na lodzie: kierunek biegu) · łapa — podskok · „Stop" — hamulec',
+    keys_t: 'Przechyl telefon jak kierownicę — skręt · do siebie — hamulec · na lodzie przechył = kierunek biegu · łapa — podskok',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do ogniska: ${m} m`, brake: 'Stop',
     h_start: 'Sanki same nabierają prędkości. Skręcaj, a przed zakrętem przyhamuj.', h_log: 'Kłoda w poprzek — podskocz!', h_ramp: 'Skocznia! W locie: ← → obrót, ↑ ↓ salto. Wyląduj prosto — seria udanych skoków mnoży punkty stylu.', h_aval: 'LAWINA! Nie hamuj — uciekaj!', h_bridge: 'Kładka nad strumieniem — trzymaj się środka.', h_fight: 'Bitwa na śnieżki! Omijaj kule — trafienie zasypuje ekran.', h_fork: 'Rozwidlenie! Szeroka droga jest łatwa, wąski skrót przez las — szybszy i pełen kości.', h_jump: 'W prawo zjazd na WIELKĄ SKOCZNIĘ! Nie hamuj na rozbiegu, a w locie kręć obroty i salta.', signJ: 'SKOCZNIA', h_chute: 'Lodowa rynna! Sanki pędzą i prawie nie skręcają.', h_deer: 'Sarny przebiegają przez trasę — przyhamuj!', h_crack: 'Lód pęka za Łatką! Biegnij i nie zatrzymuj się!',
     h_ball: 'Uwaga, toczy się śnieżna kula!', h_ice: 'Lód! Łatka ślizga się dalej, nawet gdy puścisz ster.', h_hole: 'Omijaj przeręble.', h_thin: 'Ciemny lód jest cienki — przebiegnij szybko albo omiń.',
@@ -6589,7 +6627,7 @@ const TXT = {
     over: 'Level 6', title: 'Winter on the Narew', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Zegrze Reservoir to the bonfire. Paws slip on the ice — brake and turn early!',
     keys: 'A / D or ← → — steer · Space, W or ↑ — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
-    keys_t: 'Left thumb — steer (on the ice: where to run) · paw — hop · "Stop" — brake',
+    keys_t: 'Tilt the phone like a steering wheel — steer · towards you — brake · on the ice tilt = where to run · paw — hop',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the bonfire: ${m} m`, brake: 'Stop',
     h_start: 'The sledge picks up speed by itself. Steer, and brake before the bends.', h_log: 'A log across the run — hop!', h_ramp: 'A kicker! In the air: ← → spin, ↑ ↓ flip. Land straight — a run of clean jumps multiplies the style points.', h_aval: 'AVALANCHE! Do not brake — run!', h_bridge: 'A footbridge over the stream — keep to the middle.', h_fight: 'Snowball fight! Dodge them — a hit snows up the screen.', h_fork: 'A fork! The wide way is easy, the narrow shortcut through the trees is faster and full of bones.', h_jump: 'To the right: the BIG JUMP! Do not brake on the run-up, and spin and flip in the air.', signJ: 'SKOCZNIA', h_chute: 'The ice chute! The sledge flies and hardly steers.', h_deer: 'Deer are crossing the run — brake!', h_crack: 'The ice is breaking behind Łatka! Run and do not stop!',
     h_ball: 'Look out, a snowball is rolling!', h_ice: 'Ice! Łatka keeps sliding even when you let go.', h_hole: 'Keep away from the ice holes.', h_thin: 'Dark ice is thin — cross it fast or go round.',
@@ -6658,6 +6696,7 @@ const slopeAt = (s) => -(trackY(s + 1) - trackY(s - 1)) / 2, headAt = (s) => (cx
 
 const G = { mode: 'load', phase: 'sled', t: 0, time: 0, s: 0, u: 0, uv: 0, v: 0, y: 0, vy: 0, air: false, airS: 0, lives: 3, bones: 0, inv: 0, shake: 0, spin: 0, endT: 0, hints: new Set(), bot: false, places: 0, streak: 0, streakT: 0 };
 const P = { x: 0, z: 0, vx: 0, vz: 0, face: Math.PI, fall: 0 }, Mi = { x: 0, z: 0, vx: 0, vz: 0, spin: 0 };
+let touchShown = null;
 const keys = {}, touch = { x: 0, y: 0, brake: false }, input = { x: 0, y: 0, brake: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, sled, boneMesh, flakes, flakeU, trail, fire, fireLight;
@@ -7136,6 +7175,7 @@ function reset() {
 }
 function startGame() {
   if (G.mode !== 'title') return;
+  if (isTouch) askTilt();
   audio.start(); G.mode = 'play'; G.v = 4; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p1')); hint('h_start'); } }, 700); audio.bark(); dog.bark(); setTimeout(() => audio.meow(), 500);
 }
@@ -7406,7 +7446,9 @@ function dunk(q) {
 function step(dt) {
   G.t += dt; RU.uTime.value = G.t; flakeU.uT.value = G.t;
   const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
+  if (isTouch && touchShown !== play) { touchShown = play; $('touch').classList.toggle('on', play); }
   input.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x; input.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y; input.brake = !!(keys.KeyS || keys.ArrowDown || touch.brake || keys.ShiftLeft || keys.ShiftRight);
+  if (TILT.on) { input.x += TILT.x; input.y += TILT.y; if (TILT.y < -0.45) input.brake = true; }      // the phone as a steering wheel; tip it back to brake
   if (G.phase === 'ice') input.brake = !!(touch.brake || keys.ShiftLeft || keys.ShiftRight);
   if (G.bot && play) bot();
   input.x = clamp(input.x, -1, 1); input.y = clamp(input.y, -1, 1);
@@ -7549,6 +7591,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
+import { TILT, askTilt } from './tilt.js';
 import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -7562,7 +7605,7 @@ const TXT = {
     over: 'Poziom 7', title: 'Kopalnia w piwnicy dziadka Lesława', start: 'W drogę!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Za workami ziemniaków w piwnicy dziadka Lesława zaczynają się stare tory. Łatka i Mila wskakują do wózka i pędzą w głąb kopalni: przez sztolnie, kryształowe groty i nad podziemnym jeziorem — aż do światła.',
     keys: 'A / D lub ← → — przechył w zakrętach i wybór toru na zwrotnicy · Spacja, W lub ↑ — skok · S lub ↓ (trzymaj) — schyl się · M — muzyka',
-    keys_t: 'Lewy kciuk — przechył i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
+    keys_t: 'Przechyl telefon — przechył wózka i zwrotnice · łapa — skok · „Schyl" (trzymaj) — pod belką',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do wyjścia: ${m} m`, duck: 'Schyl',
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
     h_gap: 'Przerwa w torze — skacz!', h_swing: 'Wahadło! Schyl się, kiedy kloc jest nad torem.', h_tub: 'Wagonik toczy się przed wami — przeskocz go!', colBar: (m) => `ZAWAŁ · ${m} m`, h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
@@ -7575,7 +7618,7 @@ const TXT = {
     over: 'Level 7', title: 'The Mine in Grandpa Lesław\'s Cellar', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'Behind the potato sacks in grandpa Lesław\'s cellar an old railway begins. Łatka and Mila hop into the cart and race down into the mine: through galleries, crystal caverns and over an underground lake — all the way to daylight.',
     keys: 'A / D or ← → — lean in the bends, pick a track at a switch · Space, W or ↑ — jump · S or ↓ (hold) — duck · M — music',
-    keys_t: 'Left thumb — lean and switches · paw — jump · "Duck" (hold) — under a beam',
+    keys_t: 'Tilt the phone — lean and switches · paw — jump · "Duck" (hold) — under a beam',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the exit: ${m} m`, duck: 'Duck',
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
     h_gap: 'A gap in the track — jump!', h_swing: 'A swinging log! Duck when it is over the rails.', h_tub: 'A tub is rolling ahead of you — jump over it!', colBar: (m) => `CAVE-IN · ${m} m`, h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
@@ -7627,6 +7670,7 @@ const caveR = (s) => { let r = 3.15; for (const c of CAV) r = Math.max(r, lerp(3
 const forkAt = (s) => (s > FORKS[0].a && s < FORKS[0].b ? 1 : s > FORKS[1].a && s < FORKS[1].b ? 2 : 0);
 
 const G = { mode: 'load', t: 0, time: 0, s: 0, v: 0, br: 0, jy: 0, vy: 0, tilt: 0, tiltT: 0, duck: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, hints: new Set(), bot: false, places: 0, streak: 0, streakT: 0, col: 0, colS: 0, noHit: false };
+let touchShown = null;
 const keys = {}, touch = { x: 0, duck: false }, input = { x: 0, duck: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, cart, cartLight, boneMesh, tiltEl, sky;
@@ -7985,6 +8029,7 @@ function reset() {
 }
 function startGame() {
   if (G.mode !== 'title') return;
+  if (isTouch) askTilt();
   audio.start(); G.mode = 'play'; G.v = 3; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1; if (tiltEl) tiltEl.style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p0')); hint('h_start'); } }, 600); audio.bark(); dog.bark(); setTimeout(() => audio.meow(), 500);
 }
@@ -8068,7 +8113,8 @@ function placeCart(s, br, jy) {
 function step(dt) {
   G.t += dt; RU.uTime.value = G.t;
   const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
-  input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, -1, 1); input.duck = !!(keys.KeyS || keys.ArrowDown || touch.duck);
+  if (isTouch && touchShown !== play) { touchShown = play; $('touch').classList.toggle('on', play); }
+  input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x + (TILT.on ? TILT.x : 0), -1, 1); input.duck = !!(keys.KeyS || keys.ArrowDown || touch.duck);
   if (G.bot && play) bot();
   G.inv = Math.max(0, G.inv - dt); G.streakT -= dt; G.shake = Math.max(0, G.shake - dt * 1.5);
   if (play) { G.time += dt; stepRide(dt); }
@@ -8171,7 +8217,7 @@ function frame(now) {
   fpsAcc += dt; fpsN++; if (fpsAcc > 2.5) { if (fpsAcc / fpsN > 0.03 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio * 0.85); resize(); } fpsAcc = 0; fpsN = 0; }
 }
 async function boot() {
-  document.body.classList.add('sled'); if (isTouch) document.body.classList.add('touch');
+  document.body.classList.add('sled', 'cart'); if (isTouch) document.body.classList.add('touch');
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildMine(); buildCart();
@@ -8201,7 +8247,7 @@ boot().catch((e) => { console.error(e); $('loading').textContent = 'Błąd: ' + 
 
 </script>
 <script type="module">
-  const order = ['testmode', 'textures', 'kit', 'fx', 'dog', 'cat', 'relics', 'real', 'fur', 'sky', 'audio', 'world', 'main', 'run', 'night', 'raft', 'kite', 'sled', 'mine'], urls = {};
+  const order = ['testmode', 'tilt', 'textures', 'kit', 'fx', 'dog', 'cat', 'relics', 'real', 'fur', 'sky', 'audio', 'world', 'main', 'run', 'night', 'raft', 'kite', 'sled', 'mine'], urls = {};
   for (const n of order) {
     let src = document.getElementById('m-' + n).textContent;
     src = src.replace(/from '\.\/(\w+)\.js'/g, (m, k) => "from '" + urls[k] + "'");

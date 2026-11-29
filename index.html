@@ -115,6 +115,10 @@
   #bJump { right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; }
   #bBark { right: calc(132px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 62px; height: 62px; font-size: 15px; font-style: italic; }
   #bMusic { right: calc(16px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 21px; }
+  body.sled.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
+  body.tilt #joyZone { display: none; }
+  body.sled.tilt:not(.cart) #bBark { display: none; }
+  body.cart.tilt #bBark { right: auto; left: calc(26px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 16px; }
   #bMusic.off { opacity: .45; text-decoration: line-through; }
   body.touch #relics { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); gap: 5px; }
   body.touch .slot { width: 36px; height: 36px; }

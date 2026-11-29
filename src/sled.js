@@ -13,6 +13,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
+import { TILT, askTilt } from './tilt.js';
 import { makeUniforms, patchMat, daySky } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -26,7 +27,7 @@ const TXT = {
     over: 'Poziom 6', title: 'Zima nad Narwią', start: 'Zjeżdżamy!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętym Zalewie Zegrzyńskim biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
     keys: 'A / D lub ← → — skręt · Spacja, W lub ↑ — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
-    keys_t: 'Lewy kciuk — skręt (na lodzie: kierunek biegu) · łapa — podskok · „Stop" — hamulec',
+    keys_t: 'Przechyl telefon jak kierownicę — skręt · do siebie — hamulec · na lodzie przechył = kierunek biegu · łapa — podskok',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do ogniska: ${m} m`, brake: 'Stop',
     h_start: 'Sanki same nabierają prędkości. Skręcaj, a przed zakrętem przyhamuj.', h_log: 'Kłoda w poprzek — podskocz!', h_ramp: 'Skocznia! W locie: ← → obrót, ↑ ↓ salto. Wyląduj prosto — seria udanych skoków mnoży punkty stylu.', h_aval: 'LAWINA! Nie hamuj — uciekaj!', h_bridge: 'Kładka nad strumieniem — trzymaj się środka.', h_fight: 'Bitwa na śnieżki! Omijaj kule — trafienie zasypuje ekran.', h_fork: 'Rozwidlenie! Szeroka droga jest łatwa, wąski skrót przez las — szybszy i pełen kości.', h_jump: 'W prawo zjazd na WIELKĄ SKOCZNIĘ! Nie hamuj na rozbiegu, a w locie kręć obroty i salta.', signJ: 'SKOCZNIA', h_chute: 'Lodowa rynna! Sanki pędzą i prawie nie skręcają.', h_deer: 'Sarny przebiegają przez trasę — przyhamuj!', h_crack: 'Lód pęka za Łatką! Biegnij i nie zatrzymuj się!',
     h_ball: 'Uwaga, toczy się śnieżna kula!', h_ice: 'Lód! Łatka ślizga się dalej, nawet gdy puścisz ster.', h_hole: 'Omijaj przeręble.', h_thin: 'Ciemny lód jest cienki — przebiegnij szybko albo omiń.',
@@ -40,7 +41,7 @@ const TXT = {
     over: 'Level 6', title: 'Winter on the Narew', start: 'Off we go!', again: 'Again', menu: 'Menu',
     story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Zegrze Reservoir to the bonfire. Paws slip on the ice — brake and turn early!',
     keys: 'A / D or ← → — steer · Space, W or ↑ — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
-    keys_t: 'Left thumb — steer (on the ice: where to run) · paw — hop · "Stop" — brake',
+    keys_t: 'Tilt the phone like a steering wheel — steer · towards you — brake · on the ice tilt = where to run · paw — hop',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the bonfire: ${m} m`, brake: 'Stop',
     h_start: 'The sledge picks up speed by itself. Steer, and brake before the bends.', h_log: 'A log across the run — hop!', h_ramp: 'A kicker! In the air: ← → spin, ↑ ↓ flip. Land straight — a run of clean jumps multiplies the style points.', h_aval: 'AVALANCHE! Do not brake — run!', h_bridge: 'A footbridge over the stream — keep to the middle.', h_fight: 'Snowball fight! Dodge them — a hit snows up the screen.', h_fork: 'A fork! The wide way is easy, the narrow shortcut through the trees is faster and full of bones.', h_jump: 'To the right: the BIG JUMP! Do not brake on the run-up, and spin and flip in the air.', signJ: 'SKOCZNIA', h_chute: 'The ice chute! The sledge flies and hardly steers.', h_deer: 'Deer are crossing the run — brake!', h_crack: 'The ice is breaking behind Łatka! Run and do not stop!',
     h_ball: 'Look out, a snowball is rolling!', h_ice: 'Ice! Łatka keeps sliding even when you let go.', h_hole: 'Keep away from the ice holes.', h_thin: 'Dark ice is thin — cross it fast or go round.',
@@ -109,6 +110,7 @@ const slopeAt = (s) => -(trackY(s + 1) - trackY(s - 1)) / 2, headAt = (s) => (cx
 
 const G = { mode: 'load', phase: 'sled', t: 0, time: 0, s: 0, u: 0, uv: 0, v: 0, y: 0, vy: 0, air: false, airS: 0, lives: 3, bones: 0, inv: 0, shake: 0, spin: 0, endT: 0, hints: new Set(), bot: false, places: 0, streak: 0, streakT: 0 };
 const P = { x: 0, z: 0, vx: 0, vz: 0, face: Math.PI, fall: 0 }, Mi = { x: 0, z: 0, vx: 0, vz: 0, spin: 0 };
+let touchShown = null;
 const keys = {}, touch = { x: 0, y: 0, brake: false }, input = { x: 0, y: 0, brake: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, sled, boneMesh, flakes, flakeU, trail, fire, fireLight;
@@ -587,6 +589,7 @@ function reset() {
 }
 function startGame() {
   if (G.mode !== 'title') return;
+  if (isTouch) askTilt();
   audio.start(); G.mode = 'play'; G.v = 4; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p1')); hint('h_start'); } }, 700); audio.bark(); dog.bark(); setTimeout(() => audio.meow(), 500);
 }
@@ -857,7 +860,9 @@ function dunk(q) {
 function step(dt) {
   G.t += dt; RU.uTime.value = G.t; flakeU.uT.value = G.t;
   const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
+  if (isTouch && touchShown !== play) { touchShown = play; $('touch').classList.toggle('on', play); }
   input.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x; input.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y; input.brake = !!(keys.KeyS || keys.ArrowDown || touch.brake || keys.ShiftLeft || keys.ShiftRight);
+  if (TILT.on) { input.x += TILT.x; input.y += TILT.y; if (TILT.y < -0.45) input.brake = true; }      // the phone as a steering wheel; tip it back to brake
   if (G.phase === 'ice') input.brake = !!(touch.brake || keys.ShiftLeft || keys.ShiftRight);
   if (G.bot && play) bot();
   input.x = clamp(input.x, -1, 1); input.y = clamp(input.y, -1, 1);
