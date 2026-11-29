@@ -1,9 +1,12 @@
 // Test mode, for trying the levels out: with it on, losing the last life does not end the game – the ride just goes on
 // with no lives left. Switch it on or off by typing the word "test" on the keyboard (any screen), or by tapping the
-// title five times quickly on a phone. The choice is remembered on this device, and a small TEST badge shows while it is on.
+// title five times quickly on a phone. A small TEST badge shows while it is on. It is not remembered: refreshing or
+// reopening the page switches it off. Only picking another level or quality on the title screen (which reloads the
+// page) carries it over, through a note that is read once and thrown away.
 export const TEST = { on: false };
-const KEY = 'latka-test';
-try { TEST.on = localStorage.getItem(KEY) === '1'; } catch (e) { /* storage blocked */ }
+const KEY = 'latka-test-once';
+try { TEST.on = sessionStorage.getItem(KEY) === '1'; sessionStorage.removeItem(KEY); localStorage.removeItem('latka-test'); } catch (e) { /* storage blocked */ }
+document.addEventListener('click', (e) => { if (TEST.on && e.target && e.target.closest && e.target.closest('#levels button, #quality button')) { try { sessionStorage.setItem(KEY, '1'); } catch (_) { /* storage blocked */ } } }, true);
 
 const badge = document.createElement('div');
 badge.textContent = 'TEST';
@@ -13,7 +16,7 @@ const add = () => { if (document.body && !badge.parentNode) document.body.append
 if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 
 export function setTest(on) {
-  TEST.on = !!on; try { localStorage.setItem(KEY, TEST.on ? '1' : '0'); } catch (e) { /* storage blocked */ }
+  TEST.on = !!on;
   add(); badge.animate([{ transform: 'scale(1.9)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
 }
 // called by a level when the lives have run out: true means "carry on" (and the count stays at nought)
