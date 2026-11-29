@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261129-112322';
+  window.BUILD = '20261129-113755';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -6573,29 +6573,29 @@ const $ = (id) => document.getElementById(id);
 const TXT = {
   pl: {
     over: 'Poziom 6', title: 'Zima nad Narwią', start: 'Zjeżdżamy!', again: 'Jeszcze raz', menu: 'Menu',
-    story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętej Narwi biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
+    story: 'Spadł śnieg! Łatka i Mila zjeżdżają na sankach Stasia z Górki Piszczykowskiej, a potem po zamarzniętym Zalewie Zegrzyńskim biegną do ogniska. Na lodzie łapy się rozjeżdżają — hamuj i skręcaj z wyprzedzeniem!',
     keys: 'A / D lub ← → — skręt · Spacja, W lub ↑ — podskok · S lub ↓ — hamulec · na lodzie: WASD / strzałki — bieg, Shift — hamulec · M — muzyka',
     keys_t: 'Lewy kciuk — skręt (na lodzie: kierunek biegu) · łapa — podskok · „Stop" — hamulec',
     time: (t) => `Czas: ${t}`, bones: (n) => `Kości: ${n}`, left: (m) => `Do ogniska: ${m} m`, brake: 'Stop',
     h_start: 'Sanki same nabierają prędkości. Skręcaj, a przed zakrętem przyhamuj.', h_log: 'Kłoda w poprzek — podskocz!', h_ramp: 'Skocznia! W locie: ← → obrót, ↑ ↓ salto. Wyląduj prosto — seria udanych skoków mnoży punkty stylu.', h_aval: 'LAWINA! Nie hamuj — uciekaj!', h_bridge: 'Kładka nad strumieniem — trzymaj się środka.', h_fight: 'Bitwa na śnieżki! Omijaj kule — trafienie zasypuje ekran.', h_fork: 'Rozwidlenie! Szeroka droga jest łatwa, wąski skrót przez las — szybszy i pełen kości.', h_jump: 'W prawo zjazd na WIELKĄ SKOCZNIĘ! Nie hamuj na rozbiegu, a w locie kręć obroty i salta.', signJ: 'SKOCZNIA', h_chute: 'Lodowa rynna! Sanki pędzą i prawie nie skręcają.', h_deer: 'Sarny przebiegają przez trasę — przyhamuj!', h_crack: 'Lód pęka za Łatką! Biegnij i nie zatrzymuj się!',
     h_ball: 'Uwaga, toczy się śnieżna kula!', h_ice: 'Lód! Łatka ślizga się dalej, nawet gdy puścisz ster.', h_hole: 'Omijaj przeręble.', h_thin: 'Ciemny lód jest cienki — przebiegnij szybko albo omiń.',
     h_snow: 'Na śniegu łapy trzymają — tam najłatwiej wyhamować.', h_rope: 'Łatka ciągnie Milę na sankach. Na zakrętach sanki zarzuca — trzymaj je z dala od przerębli!', milaWet: 'Chlup! Mila w przerębli!', h_hockey: 'Mecz hokeja! Wbij krążek do bramki — będzie premia.', goal: (b) => `GOL! +${b} kości`, matchEnd: 'Gol! Koniec meczu.', h_boat: 'Bojer! Pędzi z wiatrem — przepuść go.', h_wind: 'Podmuch znosi Łatkę. Kontruj albo przeczekaj na śniegu.', windL: '◀◀ WIATR', windR: 'WIATR ▶▶', h_fish: 'Ryba wyskakuje z przerębla! Podskocz przy brzegu i złap ją.', fish: (b) => `Ryba! +${b} kości`, h_skater: 'Uwaga na łyżwiarzy!',
-    hit: 'Bęc! Sanki w zaspie!', splash: 'Chlup! Lodowata kąpiel!', bump: 'Ups!', air: (m, b) => `Lot ${m} m! +${b}`, spin: (n, b) => `Obrót ×${n}! +${b}`, clean: (n, b) => `Obrót ×${n} i czyste lądowanie! +${b}`, tumble: 'Krzywe lądowanie — fikołek!', motoOn: 'KOD: RAFAL — skuter śnieżny! Prędkość ×3', motoOff: 'Z powrotem na sankach', stopAll: 'KOD: STOP — wszystko wraca do normy', t_spin: (n) => `obrót ×${n}`, t_flip: (n) => `salto ×${n}`, t_clean: 'czysto', t_air: (m) => `lot ${m} m`, style: (p, c) => `Styl: ${p}${c > 1 ? ' ×' + c : ''}`, styleEnd: (p) => ` Styl: ${p}.`, buried: 'Lawina was dogoniła!', spill: 'Lawina zeszła na tor — po niej!', aval: (m) => `Lawina: ${m} m`, splat: 'Pac! Śnieżka!', sign: 'SKRÓT', crackle: 'Lód trzeszczy!', off: 'Dalej na łapach!',
-    k_place: 'Zima', p1: 'Górka Piszczykowska', p2: 'Wierzbica', p3: 'Zamarznięta Narew', p4: 'Ognisko',
+    hit: 'Bęc! Sanki w zaspie!', splash: 'Chlup! Lodowata kąpiel!', bump: 'Ups!', air: (m, b) => `Lot ${m} m! +${b}`, spin: (n, b) => `Obrót ×${n}! +${b}`, clean: (n, b) => `Obrót ×${n} i czyste lądowanie! +${b}`, tumble: 'Krzywe lądowanie — fikołek!', motoOn: 'KOD: RAFAL — skuter śnieżny! Prędkość ×3', motoOff: 'Z powrotem na sankach', motoIce: 'Skuter na lodzie — wolniutko i ślisko!', stopAll: 'KOD: STOP — wszystko wraca do normy', t_spin: (n) => `obrót ×${n}`, t_flip: (n) => `salto ×${n}`, t_clean: 'czysto', t_air: (m) => `lot ${m} m`, style: (p, c) => `Styl: ${p}${c > 1 ? ' ×' + c : ''}`, styleEnd: (p) => ` Styl: ${p}.`, buried: 'Lawina was dogoniła!', spill: 'Lawina zeszła na tor — po niej!', aval: (m) => `Lawina: ${m} m`, splat: 'Pac! Śnieżka!', sign: 'SKRÓT', crackle: 'Lód trzeszczy!', off: 'Dalej na łapach!',
+    k_place: 'Zima', p1: 'Górka Piszczykowska', p2: 'Wierzbica', p3: 'Zamarznięty Zalew Zegrzyński', p4: 'Ognisko',
     winT: 'Przy ognisku!', winX: (t, b, s) => `Łatka i Mila grzeją łapy przy ognisku ze Stasiem. Czas: ${t} · kości: ${b}. ${s}`,
     loseT: 'Koniec zabawy…', loseX: (m) => `Przemoczone i zmarznięte wracają do domu, ${m} m przed ogniskiem. Spróbuj jeszcze raz!`,
   },
   en: {
     over: 'Level 6', title: 'Winter on the Narew', start: 'Off we go!', again: 'Again', menu: 'Menu',
-    story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Narew to the bonfire. Paws slip on the ice — brake and turn early!',
+    story: 'It has snowed! Łatka and Mila ride Staś\'s sledge down the big hill, then run across the frozen Zegrze Reservoir to the bonfire. Paws slip on the ice — brake and turn early!',
     keys: 'A / D or ← → — steer · Space, W or ↑ — hop · S or ↓ — brake · on the ice: WASD / arrows — run, Shift — brake · M — music',
     keys_t: 'Left thumb — steer (on the ice: where to run) · paw — hop · "Stop" — brake',
     time: (t) => `Time: ${t}`, bones: (n) => `Bones: ${n}`, left: (m) => `To the bonfire: ${m} m`, brake: 'Stop',
     h_start: 'The sledge picks up speed by itself. Steer, and brake before the bends.', h_log: 'A log across the run — hop!', h_ramp: 'A kicker! In the air: ← → spin, ↑ ↓ flip. Land straight — a run of clean jumps multiplies the style points.', h_aval: 'AVALANCHE! Do not brake — run!', h_bridge: 'A footbridge over the stream — keep to the middle.', h_fight: 'Snowball fight! Dodge them — a hit snows up the screen.', h_fork: 'A fork! The wide way is easy, the narrow shortcut through the trees is faster and full of bones.', h_jump: 'To the right: the BIG JUMP! Do not brake on the run-up, and spin and flip in the air.', signJ: 'SKOCZNIA', h_chute: 'The ice chute! The sledge flies and hardly steers.', h_deer: 'Deer are crossing the run — brake!', h_crack: 'The ice is breaking behind Łatka! Run and do not stop!',
     h_ball: 'Look out, a snowball is rolling!', h_ice: 'Ice! Łatka keeps sliding even when you let go.', h_hole: 'Keep away from the ice holes.', h_thin: 'Dark ice is thin — cross it fast or go round.',
     h_snow: 'Paws grip on snow — the easiest place to stop.', h_rope: 'Łatka pulls Mila on the sledge. It swings wide in the turns — keep it away from the ice holes!', milaWet: 'Splash! Mila is in the hole!', h_hockey: 'A hockey match! Knock the puck into a goal for a bonus.', goal: (b) => `GOAL! +${b} bones`, matchEnd: 'Goal! The match is over.', h_boat: 'An ice yacht! It flies with the wind — let it pass.', h_wind: 'A gust pushes Łatka. Steer against it, or wait it out on snow.', windL: '◀◀ WIND', windR: 'WIND ▶▶', h_fish: 'A fish leaps out of the hole! Hop at the edge and catch it.', fish: (b) => `A fish! +${b} bones`, h_skater: 'Mind the skaters!',
-    hit: 'Bump! Into the snowdrift!', splash: 'Splash! An icy bath!', bump: 'Oops!', air: (m, b) => `${m} m of air! +${b}`, spin: (n, b) => `Spin ×${n}! +${b}`, clean: (n, b) => `Spin ×${n} and a clean landing! +${b}`, tumble: 'Crooked landing — tumble!', motoOn: 'CODE: RAFAL — snowmobile! Speed ×3', motoOff: 'Back on the sledge', stopAll: 'CODE: STOP — everything back to normal', t_spin: (n) => `spin ×${n}`, t_flip: (n) => `flip ×${n}`, t_clean: 'clean', t_air: (m) => `${m} m air`, style: (p, c) => `Style: ${p}${c > 1 ? ' ×' + c : ''}`, styleEnd: (p) => ` Style: ${p}.`, buried: 'The avalanche caught you!', spill: 'The avalanche has spilled on to the run — ride over it!', aval: (m) => `Avalanche: ${m} m`, splat: 'Splat! A snowball!', sign: 'SKRÓT', crackle: 'The ice is cracking!', off: 'On paws from here!',
-    k_place: 'Winter', p1: 'Górka Piszczykowska', p2: 'Wierzbica', p3: 'Zamarznięta Narew', p4: 'Ognisko',
+    hit: 'Bump! Into the snowdrift!', splash: 'Splash! An icy bath!', bump: 'Oops!', air: (m, b) => `${m} m of air! +${b}`, spin: (n, b) => `Spin ×${n}! +${b}`, clean: (n, b) => `Spin ×${n} and a clean landing! +${b}`, tumble: 'Crooked landing — tumble!', motoOn: 'CODE: RAFAL — snowmobile! Speed ×3', motoOff: 'Back on the sledge', motoIce: 'The snowmobile on the ice — slow and slippery!', stopAll: 'CODE: STOP — everything back to normal', t_spin: (n) => `spin ×${n}`, t_flip: (n) => `flip ×${n}`, t_clean: 'clean', t_air: (m) => `${m} m air`, style: (p, c) => `Style: ${p}${c > 1 ? ' ×' + c : ''}`, styleEnd: (p) => ` Style: ${p}.`, buried: 'The avalanche caught you!', spill: 'The avalanche has spilled on to the run — ride over it!', aval: (m) => `Avalanche: ${m} m`, splat: 'Splat! A snowball!', sign: 'SKRÓT', crackle: 'The ice is cracking!', off: 'On paws from here!',
+    k_place: 'Winter', p1: 'Górka Piszczykowska', p2: 'Wierzbica', p3: 'Zamarznięty Zalew Zegrzyński', p4: 'Ognisko',
     winT: 'By the bonfire!', winX: (t, b, s) => `Łatka and Mila warm their paws by the fire with Staś. Time: ${t} · bones: ${b}. ${s}`,
     loseT: 'That is it for today…', loseX: (m) => `Soaked and cold, they head home ${m} m short of the bonfire. Try again!`,
   },
@@ -7171,10 +7171,13 @@ function setMoto(on, quiet) {
   if (quiet) return; pick(T(on ? 'motoOn' : 'motoOff')); pickT = 2.6; snowPuff(sled.position.x, sled.position.y + 0.3, sled.position.z, 30, 6);
   if (on) { G.shake = 0.6; buzz([60, 30, 120]); if (audio.on) { audio.rumble(1.2); audio.whoosh(); } }
 }
+// on the ice: off the snowmobile, Łatka back on her paws with Mila's sledge on the rope behind her
+function toPaws(quiet) { setMoto(false, quiet); scene.attach(dog.root); dog.root.rotation.set(0, P.face, 0); Mi.x = P.x - Math.sin(P.face) * ROPE * 0.9; Mi.z = P.z - Math.cos(P.face) * ROPE * 0.9; Mi.vx = P.vx; Mi.vz = P.vz; Mi.wet = 0; }
 let typed = '';
 window.addEventListener('keydown', (e) => { if (e.repeat || !e.key || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-8);
   if (typed.endsWith('rafal') && G.mode === 'play' && G.phase === 'sled') { typed = ''; setMoto(!G.moto); }
-  else if (typed.endsWith('stop') && G.mode === 'play') { typed = ''; setTimeout(() => document.body.classList.toggle('clean'), 0); if (G.moto) setMoto(false, true); pick(T('stopAll')); pickT = 2.6; } });      // (the P of "stop" also toggled the interface: put it back)
+  else if (typed.endsWith('rafal') && G.mode === 'play' && G.phase === 'ice' && P.fall <= 0) { typed = ''; if (G.moto) toPaws(); else { sled.position.set(P.x, 0.03, P.z); sled.rotation.set(0, P.face, 0); sled.add(dog.root); dog.root.rotation.set(0, 0, 0); dog.root.visible = true; rope.visible = false; setMoto(true); } }
+  else if (typed.endsWith('stop') && G.mode === 'play') { typed = ''; setTimeout(() => document.body.classList.toggle('clean'), 0); if (G.moto) { if (G.phase === 'ice') toPaws(true); else setMoto(false, true); } pick(T('stopAll')); pickT = 2.6; } });      // (the P of "stop" also toggled the interface: put it back)
 function wipeout() {
   if (G.crash) return; G.combo = 1; G.inv = Math.max(G.inv, 3.4); const v0 = Math.max(G.v, 6), hd = Math.atan(headAt(G.s)); G.crash = { t: 0, a: [] };
   [[dog, 1], [cat, -1]].forEach(([an, sd], i) => { const o = an.root; scene.attach(o); G.crash.a.push({ an, o, i, vx: Math.sin(hd) * v0 * 0.5 + sd * (1.6 + Math.random() * 1.8), vy: 5 + Math.random() * 1.6, vz: -Math.cos(hd) * (v0 * 0.5 + 2 + i), land: -1, yaw: Math.PI - hd, isDog: i === 0 }); });
@@ -7276,9 +7279,10 @@ function stepSled(dt) {
     if (Math.random() < dt * 14) { sled.localToWorld(tmpV.set(0.22, 0.42, -0.2)); pAlpha.spawn(tmpV.x, tmpV.y, tmpV.z, 0.6, 0.8, G.v * 0.3, 0.6, 0.08, 0.5, 0.5, 0.5, 0.55, 0.3, -0.4, 1); } }
   // ---- off the sledge once it has slid to a stop on the ice
   if (!G.crash && (G.s > ICE0 || (G.s > S1 + 6 && G.v < 0.6))) {
-    if (G.moto) { setMoto(false, true); snowPuff(X, G.y + 0.3, Z, 30, 6); G.v = Math.min(G.v, 9); }      // the snowmobile stays on the bank: the ice is for paws and the old sledge
+    if (G.moto) { G.phase = 'ice'; pick(T('motoIce')); pickT = 2.6; hint('h_ice'); snowPuff(X, G.y + 0.3, Z, 30, 6); Object.assign(P, { x: X, z: Z, vx: 0, vz: -Math.max(3, Math.min(G.v, 12.5)), y: 0, vy: 0, face: Math.PI }); Object.assign(Mi, { x: X, z: Z, vx: 0, vz: 0, wet: 0 }); sled.rotation.set(0, Math.PI, 0); }      // the snowmobile carries on across the ice, but slowly, and it slides just as paws and the sledge do
+    else {
     G.phase = 'ice'; pick(T('off')); hint('h_ice'); P.x = X + 0.9; P.z = Z - 0.8; P.vx = 0; P.vz = -Math.max(3, G.v); P.y = 0.01; P.vy = 3.5; Mi.x = X; Mi.z = Z + 0.6; Mi.vx = 0; Mi.vz = -1; Mi.wet = 0; hint('h_rope');
-    scene.attach(dog.root); dog.root.rotation.set(0, Math.PI, 0); sled.rotation.set(0, sled.rotation.y, 0); sled.position.y = 0.03; if (audio.on) audio.bark();
+    scene.attach(dog.root); dog.root.rotation.set(0, Math.PI, 0); sled.rotation.set(0, sled.rotation.y, 0); sled.position.y = 0.03; if (audio.on) audio.bark(); }
   }
 }
 function stepIce(dt) {
@@ -7321,11 +7325,20 @@ function stepIce(dt) {
   const sp = Math.hypot(P.vx, P.vz), push = Math.hypot(input.x, input.y);
   if (sp > 0.6) { const want = Math.atan2(P.vx, P.vz); let d = want - P.face; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; P.face += d * Math.min(1, dt * (onSnow ? 10 : 4)); }
   G.spinD = Math.max(0, (G.spinD || 0) - dt * 1.3);
+  if (G.moto) { const side = P.vx * Math.cos(P.face) - P.vz * Math.sin(P.face), up = P.fall <= 0; sled.position.set(P.x, up ? 0.03 + P.y : -0.5, P.z); sled.rotation.set(0, P.face + (G.spinD || 0) ** 2 * 12.56, clamp(-side * 0.035, -0.3, 0.3));
+    dog.root.visible = true; dog.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, happy: 0.7, pant: true }); cat.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, crouch: Math.abs(side) > 3 ? 1 : 0, wind: (G.gust.k || 0) * 0.5 });
+    const L2 = sled.userData.lugs; G.lug = ((G.lug || 0) + (push > 0.1 ? Math.max(sp, 5) : sp) * dt) % 0.075; L2.forEach((m, k) => { m.position.z = -1.06 + k * 0.075 - G.lug + 0.0375; });
+    G.eng = (G.eng || 0) - dt; if (G.eng <= 0 && audio.on && up) { G.eng = 0.07; audio.tone(44 + sp * 1.6 + push * 8, 0.09, 'sawtooth', 0.035); }
+    if (up && P.y <= 0 && (push > 0.1 || Math.abs(side) > 3) && Math.random() < dt * (onSnow ? 60 : 30)) { sled.localToWorld(tmpV.set((Math.random() - 0.5) * 0.4, 0.1, -1.25)); pAlpha.spawn(tmpV.x, tmpV.y, tmpV.z, (Math.random() - 0.5) * 2, 0.8 + Math.random() * 1.6, (Math.random() - 0.5) * 2, 0.6, 0.12, 0.6, 0.96, 0.98, 1, 0.7, 4, 1); }
+    if (up && Math.random() < dt * 14) { sled.localToWorld(tmpV.set(0.22, 0.42, -0.2)); pAlpha.spawn(tmpV.x, tmpV.y, tmpV.z, 0.3, 0.8, 0.3, 0.6, 0.08, 0.5, 0.5, 0.5, 0.55, 0.3, -0.4, 1); } }
+  else {
   dog.root.position.set(P.x, P.fall > 0 ? -0.5 : P.y, P.z); dog.root.rotation.set(0, P.face + (G.spinD || 0) ** 2 * 12.56, 0); dog.root.visible = P.fall <= 0 && (G.inv <= 0 || Math.floor(G.t * 14) % 2 === 0);
-  dog.animate(dt, { speed: push > 0.1 ? 9 : sp > 4 && !onSnow ? 0 : sp, grounded: P.y <= 0, vy: P.vy, slide: push < 0.1 && sp > 4 && !onSnow ? 1 : 0, happy: 0.4, pant: true, wind: (G.gust.k || 0) * 0.9 });
+  dog.animate(dt, { speed: push > 0.1 ? 9 : sp > 4 && !onSnow ? 0 : sp, grounded: P.y <= 0, vy: P.vy, slide: push < 0.1 && sp > 4 && !onSnow ? 1 : 0, happy: 0.4, pant: true, wind: (G.gust.k || 0) * 0.9 }); }
   if (sp > 3 && P.y <= 0 && Math.random() < dt * (onSnow ? 30 : 10)) pAlpha.spawn(P.x, 0.06, P.z, -P.vx * 0.2 + (Math.random() - 0.5), 0.5 + Math.random(), -P.vz * 0.2 + (Math.random() - 0.5), 0.5, 0.1, 0.4, 0.95, 0.98, 1, 0.6, 3, 1.5);
   // ---- Mila rides the sledge on a rope: it slides freely until the rope pulls tight, so it swings wide when Łatka turns –
   //      and Mila goes in if it swings over open water
+  if (G.moto) { Mi.x = P.x; Mi.z = P.z; Mi.vx = P.vx; Mi.vz = P.vz; Mi.wet = 0; rope.visible = false; }      // both ride the snowmobile: no rope, no sledge swinging behind
+  else {
   if (Mi.wet > 0) { Mi.wet -= dt; if (Mi.wet <= 0) { Mi.x = P.x; Mi.z = P.z + ROPE * 0.9; Mi.vx = Mi.vz = 0; } }
   else { const ms = Math.hypot(Mi.vx, Mi.vz); if (ms > 0) { const d = Math.max(0, ms - 1.7 * dt) / ms; Mi.vx *= d; Mi.vz *= d; } Mi.x += Mi.vx * dt; Mi.z += Mi.vz * dt;
     if (P.fall > 0) { Mi.vx *= Math.exp(-dt * 3); Mi.vz *= Math.exp(-dt * 3); }
@@ -7338,8 +7351,9 @@ function stepIce(dt) {
     cat.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, crouch: ms > 6 || Math.abs(side) > 3 ? 1 : 0, wind: Math.min(1, ms / 11) + (G.gust.k || 0) * 0.5 });
     const on = Mi.wet <= 0 && P.fall <= 0; rope.visible = on; if (on) { const ax = P.x + Math.sin(P.face) * 0.42, ay = 0.4 + P.y, az = P.z + Math.cos(P.face) * 0.42, bx = Mi.x + Math.sin(hd) * 0.75, bz = Mi.z + Math.cos(hd) * 0.75, by = 0.2; rope.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); rope.lookAt(bx, by, bz); rope.scale.set(1, 1, Math.hypot(bx - ax, by - ay, bz - az)); }
     if (Math.abs(side) > 3.5 && Mi.wet <= 0 && Math.random() < dt * 30) pAlpha.spawn(Mi.x, 0.05, Mi.z, (Math.random() - 0.5) * 1.5, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 1.5, 0.4, 0.06, 0.3, 0.95, 0.98, 1, 0.7, 3, 1.5); }
+  }
   // ---- the far bank
-  if (-P.z > S2 - 1.5 && P.fall <= 0 && G.mode === 'play') { G.mode = 'win'; G.endT = 0; scene.attach(cat.root); cat.root.position.y = 0; rope.visible = false; if (audio.on) audio.fanfare(); buzz([60, 40, 60]); }
+  if (-P.z > S2 - 1.5 && P.fall <= 0 && G.mode === 'play') { G.mode = 'win'; G.endT = 0; if (dog.root.parent === sled) scene.attach(dog.root); scene.attach(cat.root); cat.root.position.y = 0; rope.visible = false; if (audio.on) audio.fanfare(); buzz([60, 40, 60]); }
 }
 // ---- the hockey match, the ice yacht, the gusts and the fish
 function stepToys(dt, play) {
@@ -7401,7 +7415,7 @@ function step(dt) {
   else if (title) { G.y = ground(0, 0); sled.position.set(cx(0), G.y + 0.03, 0); sled.rotation.set(Math.atan(slopeAt(0)), Math.PI, 0); }
   else if (G.mode === 'over') { G.endT += dt; if (G.crash) crashStep(dt); if (G.endT > 2.2 && $('end').classList.contains('hidden')) finish(false); }
   if (G.phase === 'sled') { if (!G.crash) { dog.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, happy: 0.7, pant: true }); cat.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, crouch: G.v > 20 ? 1 : 0 }); } dog.root.visible = cat.root.visible = true; sled.visible = G.inv <= 0 || !!G.crash || Math.floor(G.t * 14) % 2 === 0; }
-  else sled.visible = !(Mi.wet > 0);
+  else sled.visible = G.moto ? P.fall <= 0 && (G.inv <= 0 || Math.floor(G.t * 14) % 2 === 0) : !(Mi.wet > 0);
   // ---- the ending: both run to the fire and sit down, everybody hops
   const FX = CXI, FZ = -(S2 + 12);
   if (win) { G.endT += dt; const go = (o, tx, tz, an, isDog) => { const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz); if (d > 0.25) { const v = Math.min(6, d * 3); o.position.x += dx / d * v * dt; o.position.z += dz / d * v * dt; o.position.y = ground(-o.position.z, o.position.x - CXI); o.rotation.set(0, Math.atan2(dx, dz), 0); an.animate(dt, { speed: v, grounded: true, vy: 0, happy: 1, pant: isDog }); } else { o.rotation.set(0, Math.atan2(FX - o.position.x, FZ - o.position.z), 0); an.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, happy: 1, pant: isDog }); } };
