@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261129-113755';
+  window.BUILD = '20261129-114118';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -7567,7 +7567,7 @@ const TXT = {
     h_start: 'Wózek jedzie sam. W zakrętach przechylaj się do środka łuku, bo wypadnie z szyn.', h_lean: 'Zakręt! Przechyl się w stronę skrętu.', h_beam: 'Niska belka — schyl się!', h_rock: 'Kamienie na torze — skacz!',
     h_gap: 'Przerwa w torze — skacz!', h_swing: 'Wahadło! Schyl się, kiedy kloc jest nad torem.', h_tub: 'Wagonik toczy się przed wami — przeskocz go!', colBar: (m) => `ZAWAŁ · ${m} m`, h_fork: 'Zwrotnica! Trzymaj ← albo →, żeby wybrać tor.', h_collapse: 'ZAWAŁ! Nic nie może cię teraz zatrzymać!', h_exit: 'Widać światło!',
     boost: 'TURBO! Trzymaj się!', h_boost: 'Błyskawica nad torem! Podskocz po nią, a wózek przyspieszy.', cueJump: '▲ SKACZ', cueDuck: '▼ SCHYL SIĘ', hit: 'Bęc!', derail: 'Wózek wypadł z szyn!', fell: 'Dziura w torze!', caught: 'Zawał was dogonił!', left_t: 'Tor lewy', right_t: 'Tor prawy',
-    k_place: 'Kopalnia', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
+    k_place: 'Kopalnia', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Komnata Roszczeńska', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Na powierzchni!', winX: (t, b, s) => `Wózek wystrzelił ze zbocza prosto w stóg siana w ogrodzie dziadka Lesława. Czas: ${t} · kości: ${b}. ${s}`,
     loseT: 'Koniec jazdy…', loseX: (m) => `Wózek utknął ${m} m przed wyjściem. Dziadek Lesław zejdzie z latarką — spróbuj jeszcze raz!`,
   },
@@ -7580,7 +7580,7 @@ const TXT = {
     h_start: 'The cart runs by itself. Lean into the bends or it will leave the rails.', h_lean: 'A bend! Lean the way it turns.', h_beam: 'A low beam — duck!', h_rock: 'Rocks on the track — jump!',
     h_gap: 'A gap in the track — jump!', h_swing: 'A swinging log! Duck when it is over the rails.', h_tub: 'A tub is rolling ahead of you — jump over it!', colBar: (m) => `CAVE-IN · ${m} m`, h_fork: 'A switch! Hold ← or → to pick a track.', h_collapse: 'CAVE-IN! Nothing must stop you now!', h_exit: 'Daylight ahead!',
     boost: 'TURBO! Hold on!', h_boost: 'A lightning bolt over the track! Jump for it and the cart speeds up.', cueJump: '▲ JUMP', cueDuck: '▼ DUCK', hit: 'Bump!', derail: 'The cart left the rails!', fell: 'A hole in the track!', caught: 'The cave-in caught you!', left_t: 'Left track', right_t: 'Right track',
-    k_place: 'The mine', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Wielka Hala', p5: 'Zawalisko', p6: 'Ogród dziadka',
+    k_place: 'The mine', p0: 'Piwnica dziadka Lesława', p1: 'Stara Sztolnia', p2: 'Kryształowa Grota', p3: 'Grzybowa Galeria', p4: 'Komnata Roszczeńska', p5: 'Zawalisko', p6: 'Ogród dziadka',
     winT: 'Out in the open!', winX: (t, b, s) => `The cart shot out of the hillside straight into the haystack in grandpa Lesław's garden. Time: ${t} · bones: ${b}. ${s}`,
     loseT: 'End of the ride…', loseX: (m) => `The cart is stuck ${m} m short of the exit. Grandpa Lesław will come down with a torch — try again!`,
   },
