@@ -128,7 +128,7 @@ const FOG = new THREE.Color(0.56, 0.7, 0.92);
 const swans = [], tractor = { m: null, x0: -620, z: 250, len: 260 };
 let dog, tex, sun, sky, water, kite, sail, tails = [], pAdd, clouds, bones, nextRing, nextRing2, rain, landRing, arrow, wake, boat, windEl, streaks, plane;
 const turbines = [], cars = [];
-let rockets = null, typed = '', jets = [];
+let rockets = null, typed = '', jets = [], drops = [], blasts = [];
 const gates = [], items = [], thermals = [], balloons = [], storks = [], people = [], HOUSES = [];
 const dummy = new THREE.Object3D(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpC = new THREE.Color();
 
@@ -505,7 +505,15 @@ function buildKite() {
       for (let k = 0; k < 3; k++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.4).translate(0, 0.28, 0.5), red); fin.rotation.z = k * 2.094; g.add(fin); }
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.12).translate(-sx * 0.3, 0.1, 0), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 })));      // the strap to her harness
       g.traverse((o) => { if (o.isMesh) o.castShadow = o.material !== fm; }); rockets.add(g); }
-    rockets.visible = false; kite.add(rockets); }
+    rockets.visible = false; kite.add(rockets);
+    // the same two rockets once more, loose in the world: these are the ones that fall away when the code is stopped –
+    // and two fireballs waiting for where they come down
+    for (let i = 0; i < 2; i++) { const m = rockets.children[i].clone(); m.visible = false; scene.add(m); drops.push({ m, a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0, T: 3, on: false });
+      const g = new THREE.Group(), mk = (r, c, o) => new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      const core = mk(0.7, [10, 7, 3], 1), ball = new THREE.Group(), R2 = rng(77 + i), ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 3.4, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+      for (let q = 0; q < 22; q++) { const a = R2() * 6.283, e = (R2() - 0.25) * 1.5, hot = R2(), lump = mk(1, [1.5 + hot * 1.9, 0.22 + hot * 0.75, 0.02 + hot * 0.1], 0.5);      // a fireball made of many rolling lumps, not one smooth ball
+        lump.userData = { dx: Math.cos(a) * Math.cos(e), dy: Math.sin(e) * 0.8 + 0.25, dz: Math.sin(a) * Math.cos(e), r: 0.26 + R2() * 0.3, sp: 0.6 + R2() * 0.7, life: 0.65 + R2() * 0.35, o: 0.3 + hot * 0.3 }; ball.add(lump); }
+      g.add(core, ball, ring); g.visible = false; scene.add(g); blasts.push({ g, core, ball, ring, t: 9 }); } }
   // ---- two F-16 fighters that escort the kite for a few seconds after the cheat code
   { const grey = new THREE.MeshStandardMaterial({ color: 0x8b939c, roughness: 0.42, metalness: 0.55, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: 0x4d555e, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide }),
       glass = new THREE.MeshStandardMaterial({ color: 0x2a2210, roughness: 0.08, metalness: 0.9, envMapIntensity: 1.6 }), black = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xe8eaec, roughness: 0.4 }),
@@ -572,7 +580,36 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 // codes, as in the old games: type "rafal" during the flight
 window.addEventListener('keydown', (e) => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-8); if (typed.endsWith('rafal') && G.mode === 'play') { typed = ''; setRocket(!G.rocket); }
   else if (typed.endsWith('stop') && G.mode === 'play') { typed = ''; setTimeout(() => document.body.classList.toggle('clean'), 0);      // the P of the code also toggled the interface: put it back
-    if (G.rocket) setRocket(false); pick(lang === 'pl' ? 'KOD: STOP — wszystko wraca do normy' : 'CODE: STOP — everything back to normal'); pickT = 2.6; } });
+    if (G.rocket) { dropRockets(); setRocket(false); } pick(lang === 'pl' ? 'KOD: STOP — wszystko wraca do normy' : 'CODE: STOP — everything back to normal'); pickT = 2.6; } });
+// "stop": the rockets are not just switched off – they let go, sink away under her, fly on ahead still burning and come
+// down in front of her, far enough to be watched and near enough to fill the sky
+function dropRockets() {
+  const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw), T = 3.5, alt = Math.max(20, P.y - Math.max(0, groundAt(P.x + Math.sin(P.yaw) * 500, P.z - Math.cos(P.yaw) * 500))), ahead = Math.max(130, alt * 3.1), K = clamp(ahead / 135, 1, 6), travel = 30 * T + (P.v - 30) / 1.15 * (1 - Math.exp(-1.15 * T));      // how far she herself will get while they fall
+  drops.forEach((d, i) => { const sx = i ? 1 : -1, D = travel + ahead * (1 + i * 0.22), w = (24 + i * 10) * K; d.k = K * (1 + i * 0.15); rockets.children[i].getWorldPosition(d.a); rockets.children[i].getWorldQuaternion(d.m.quaternion);
+    const bx = P.x + fx * D - fz * sx * w, bz = P.z + fz * D + fx * sx * w; d.b.set(bx, Math.max(0, groundAt(bx, bz)), bz); d.t = 0; d.T = T + i * 0.55; d.on = true; d.m.visible = true; d.m.position.copy(d.a); d.m.scale.setScalar(1); });
+  if (audio.on) audio.whoosh();
+}
+function blast(i, x, y, z, K = 1) {
+  const b = blasts[i]; b.t = 0; b.k = K; b.g.position.set(x, y, z); b.g.visible = true; G.shake = Math.max(G.shake, 1.3); G.light = 1.6; buzz([120, 40, 200]);
+  if (audio.on) { audio.snap(); audio.rumble(3.2); audio.burst(55, 0.6, 2.6, 1, 'lowpass'); audio.burst(900, 0.5, 0.5, 0.5, 'bandpass', 0, 0.3); }
+  for (let k = 0; k < 150; k++) { const a = Math.random() * 6.283, e = Math.random() * 1.45, sp = (14 + Math.random() * 48) * K, hot = Math.random();      // the fire itself, and long sparks thrown high
+    pAdd.spawn(x, y + 2, z, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp * 1.15, Math.sin(a) * Math.cos(e) * sp, 1.3 + Math.random() * 2, (5 + Math.random() * 6) * K, (k % 3 ? 16 + Math.random() * 14 : 1.5) * K, 5 + hot * 3, 1.6 + hot * 2.4, 0.3 + hot * 0.6, 0.9, (k % 3 ? 5 : 22) * K, k % 3 ? 1.6 : 0.3); }
+}
+function stepDrops(dt) {
+  for (let i = 0; i < 2; i++) { const d = drops[i], b = blasts[i];
+    if (d.on) { d.t += dt; const s = Math.min(1, d.t / d.T), m = d.m; tmpV.copy(m.position);
+      m.position.set(lerp(d.a.x, d.b.x, s), d.a.y + (d.b.y - d.a.y) * (0.25 * s + 0.75 * s * s) - 2.2 * Math.sin(Math.min(1, s * 5) * 1.5708) * (1 - s), lerp(d.a.z, d.b.z, s)); m.scale.setScalar(1 + 3.5 * d.k * s);      // (grown a little as they go, so they can still be made out far ahead)
+      tmpV2.copy(m.position).sub(tmpV); if (tmpV2.lengthSq() > 1e-6 && s > 0.08) { tmpV2.normalize(); dummy.position.copy(m.position); dummy.lookAt(tmpV.copy(m.position).sub(tmpV2)); m.quaternion.slerp(dummy.quaternion, Math.min(1, dt * 6)); }
+      m.children[3].scale.set(0.8 + Math.random() * 0.5, 0.8 + Math.random() * 0.5, 0.8 + Math.random() * 0.6);
+      for (let q = 0; q < 3; q++) pAdd.spawn(m.position.x, m.position.y, m.position.z, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3 + 1, (Math.random() - 0.5) * 3, 0.9 + Math.random() * 0.6, 0.8 * m.scale.x, 3.2 * m.scale.x, 5, 2.4, 0.6, 0.8, -1, 1);
+      if (s >= 1 || (s > 0.15 && m.position.y < Math.max(0, groundAt(m.position.x, m.position.z)) + 0.6)) { d.on = false; m.visible = false; blast(i, m.position.x, Math.max(0, groundAt(m.position.x, m.position.z)), m.position.z, d.k); } }
+    if (b.t < 3.8) { b.t += dt; const t = b.t, k = 1 - Math.exp(-t * 5.5), f = Math.max(0, 1 - t / 3.7), R = (46 * k + 9 * t) * b.k;      // the fireball swells in a blink, then rolls upwards and thins out
+      for (const l of b.ball.children) { const u = l.userData, g2 = 1 - Math.exp(-t * 5.5 * u.sp), ft = Math.max(0, 1 - t / (3.7 * u.life)); l.position.set(u.dx * R * 0.62 * g2, R * 0.3 + u.dy * R * 0.55 * g2 + t * 11 * b.k * (0.4 + u.dy), u.dz * R * 0.62 * g2); l.scale.setScalar(R * u.r * (0.6 + 0.4 * g2 + 0.12 * t)); l.material.opacity = u.o * ft * ft; }
+      b.core.scale.setScalar(R * (0.5 + 0.5 * k)); b.core.position.y = R * 0.35; b.core.material.opacity = Math.max(0, 1 - t / 0.45);
+      b.ring.scale.setScalar((20 + 150 * (1 - Math.exp(-t * 2.2))) * b.k); b.ring.position.y = 1.5; b.ring.material.opacity = 0.8 * Math.max(0, 1 - t / 1.6);
+      if (t < 1.6 && Math.random() < dt * 40) { const a = Math.random() * 6.283, r = Math.random() * R * 0.6; pAdd.spawn(b.g.position.x + Math.cos(a) * r, b.g.position.y + R * 0.5 + Math.random() * R * 0.5, b.g.position.z + Math.sin(a) * r, Math.cos(a) * 6, (10 + Math.random() * 14) * b.k, Math.sin(a) * 6, 1.6, 10 * b.k, 26 * b.k, 4, 1.3, 0.25, 0.7, -2, 0.8); }
+      if (b.t >= 3.8) b.g.visible = false; } }
+}
 function setRocket(on) { G.rocket = on; rockets.visible = on; if (on) G.jetT = 0; else if (G.jetT < 5) G.jetT = 5; pick(T(on ? 'cheatOn' : 'cheatOff')); pickT = 2.6; if (on) { G.shake = 0.8; buzz([60, 30, 120]); if (audio.on) { audio.rumble(1.6); audio.whoosh(); } } }
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 {
@@ -594,7 +631,7 @@ function aim() { const tg = target(); return Math.atan2(tg.x - P.x, -(tg.z - P.z
 function reset() {
   Object.assign(G, { t: G.t, time: 0, lives: 3, bones: 0, score: 0, gi: 0, got: 0, combo: 0, inv: 0, boost: 0, shake: 0, endT: 0, ct: 0, storm: 0, bolt: 3, inTh: 0 }); G.hints.clear(); G.places.clear();
   for (const g of gates) { g.done = false; g.hit = false; } for (const it of items) it.got = false;
-  Object.assign(P, { x: START.x, y: START.y, z: START.z, pitch: 0, roll: 0, v: 30 }); G.rocket = false; G.jetT = 99; if (rockets) rockets.visible = false; Object.assign(G, { wind: 1, gustT: 12, gustOn: 0, gustDir: 1 }); P.yaw = aim();
+  Object.assign(P, { x: START.x, y: START.y, z: START.z, pitch: 0, roll: 0, v: 30 }); G.rocket = false; G.jetT = 99; if (rockets) rockets.visible = false; for (const d of drops) { d.on = false; d.m.visible = false; } for (const b of blasts) { b.t = 9; b.g.visible = false; } Object.assign(G, { wind: 1, gustT: 12, gustOn: 0, gustDir: 1 }); P.yaw = aim();
   people.forEach((p) => { p.m.position.set(p.x, p.y, p.z); p.m.rotation.set(0, p.ry, 0); });
   kite.add(dog.root); dog.root.position.set(0, -3.25, 0.15); dog.root.rotation.set(0, Math.PI, 0); if (clouds) clouds.userData.t = 0;
 }
@@ -703,6 +740,7 @@ function step(dt) {
   if (G.rocket) { for (const f of rockets.userData.flames) { const k = 0.8 + Math.random() * 0.5; f.scale.set(k, k, 0.8 + Math.random() * 0.6); }
     for (const sx of [-1, 1]) { kite.localToWorld(tmpV.set(sx * 0.62, -2.95, 1.3)); for (let q = 0; q < 2; q++) pAdd.spawn(tmpV.x, tmpV.y, tmpV.z, -Math.sin(P.yaw) * 8 + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, Math.cos(P.yaw) * 8 + (Math.random() - 0.5) * 3, 0.5, 0.7, 2.4, 6, 3, 0.8, 0.9, 0, 1); }
     G.shake = Math.max(G.shake, 0.25); }
+  stepDrops(dt);
   if (G.jetT < 8.5) {                                                                               // F-16 escort: 5 s in formation, then both break away outwards
     const t0 = G.jetT; G.jetT += dt; const t = G.jetT, u = Math.max(0, t - 5), inn = Math.max(0, 1 - t / 0.9), fwd = 5 - 70 * inn * inn + u * 14, lat = 11.5 + 26 * u * u, up = 0.8 + 9 * u * u, bank = Math.min(1.35, u * 3), yo = Math.min(0.95, u * 0.75);
     if (t0 < 5 && t >= 5 && audio.on) audio.whoosh();
@@ -781,7 +819,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot, nh = G.noHit; toTitle(); G.bot = bt; G.noHit = nh; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__kite = { setRocket, G, P, gates, items, thermals, balloons, storks, input, audio, step, startGame, reset, toTitle, renderer, scene, camera, groundAt, floorAt, sun, MEAD,
+  window.__kite = { setRocket, dropRockets, drops, blasts, G, P, gates, items, thermals, balloons, storks, input, audio, step, startGame, reset, toTitle, renderer, scene, camera, groundAt, floorAt, sun, MEAD,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, x: +P.x.toFixed(0), y: +P.y.toFixed(0), z: +P.z.toFixed(0), v: +P.v.toFixed(1), gi: G.gi, got: G.got, lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
