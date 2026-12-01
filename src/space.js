@@ -83,9 +83,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), YA = V(0, 1, 0), XA = V(1, 0,
 const TW = V(1, 0.25, -0.35).normalize();                                   // the way from one twin to the other
 const PL = [
   { key: 'p0', c: V(0, 0, 0), R: 12, g: 17, kind: 'grass', glow: 0x7fc8ff },
-  { key: 'p1', c: V(42, 26, -78), R: 9, g: 6, kind: 'cheese', glow: 0xffe9a0 },
-  { key: 'p2', c: V(-14, 52, -158), R: 8, g: 12, kind: 'purple', glow: 0xc79bff },
-  { key: 'p3', c: V(-14, 52, -158).addScaledVector(TW, 8 + 8 + 5.5), R: 8, g: 12, kind: 'teal', glow: 0x7ff0e0 },
+  { key: 'p1', c: V(42, 26, -78), R: 9, g: 7, kind: 'cheese', glow: 0xffe9a0 },
+  { key: 'p2', c: V(-14, 52, -158), R: 8, g: 10.5, kind: 'purple', glow: 0xc79bff },
+  { key: 'p3', c: V(-14, 52, -158).addScaledVector(TW, 8 + 8 + 5.5), R: 8, g: 10.5, kind: 'teal', glow: 0x7ff0e0 },
   { key: 'p4', c: V(64, 30, -262), R: 13, g: 15, kind: 'ice', glow: 0xbfe4ff },
   { key: 'p5', c: V(-40, 120, -770), R: 12, g: 14, kind: 'lava', glow: 0xff8a4a },
   { key: 'p6', c: V(34, 176, -868), R: 14, g: 15, kind: 'home', glow: 0x9fffd0 },
@@ -224,7 +224,7 @@ function buildPlanets() {
     const r = rng(60 + i), keep = [LAND[i]]; const pad = PADS.find((q) => q.pl === i); if (pad) keep.push(pad.n); if (i === 2) keep.push(TW); if (i === 3) keep.push(TW.clone().negate()); if (i === 6) keep.push(ROCKET);
     // power cells: three to a set (the twins share theirs: one on the first, two on the second)
     const nC = i === 2 ? 1 : i === 3 ? 2 : 3, cd = pickDirs(r, nC, 1.0, keep);
-    cd.forEach((d) => { const h = pl.kind === 'cheese' ? 3 + r() * 1.6 : 0.95, cm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6.5) })); const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); cm.add(sh);
+    cd.forEach((d) => { const h = pl.kind === 'cheese' ? 3 + r() * 1.6 : 0.95, cm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6.5) })); const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); cm.add(sh); const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.16, 34, 14, 1, true).translate(0, 17.3, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 3.4, 4.6), transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); cm.add(glow); cm.userData.glow = glow;      // a thin pillar of light above each one, to find it from the far side of the hill
       surf(i, d, h, cm.position); orient(d, 0, cm.quaternion); scene.add(cm); const post = pl.kind === 'cheese' ? null : new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 6).translate(0, 0.25, 0), new THREE.MeshStandardMaterial({ color: 0x8892a0, metalness: 0.7, roughness: 0.4 })); if (post) { surf(i, d, 0, post.position); orient(d, 0, post.quaternion); scene.add(post); }
       cells.push({ pl: i, dir: d, h, got: false, m: cm }); keep.push(d); });
     // scenery
@@ -404,7 +404,8 @@ function stepWalk(dt) {
   P.h.addScaledVector(up, -P.h.dot(up)); if (P.h.lengthSq() < 1e-6) P.h.copy(perp(up)); P.h.normalize().applyAxisAngle(up, -input.x * 2.7 * dt);
   let vr = P.v.dot(up); const vt = tmpV.copy(P.v).addScaledVector(up, -vr), want = tmpV2.copy(P.h).multiplyScalar(input.y > 0 ? input.y * RUN : input.y * 4);
   vt.lerp(want, Math.min(1, dt * (P.ground ? (ice ? 1.5 : 11) : 2.2)));
-  if (!P.ground) vr -= pl.g * (pl.R / d) * (pl.R / d) * dt; else vr = 0;
+  if (!P.ground) { const cap = Math.sqrt(pl.g * d) * 0.58, l = vt.length(); if (l > cap) vt.multiplyScalar(cap / l); }      // never fast enough sideways to go into orbit
+  if (!P.ground) vr -= pl.g * (d - pl.R > 9 ? 2.5 : 1) * dt; else vr = 0;      // the same pull at any height: with a pull that faded, one running jump on the weak moon was enough to fly off for good
   P.v.copy(vt).addScaledVector(up, vr); P.p.addScaledVector(P.v, dt);
   // things that stand in the way
   if (P.ground || d - pl.R < 1.6) for (const o of obstacles[P.cur]) { surf(P.cur, o.dir, 0, tmpV3); const dx = tmpV2.copy(P.p).sub(tmpV3), l = dx.length(); if (l < o.r + 0.3 && l > 1e-4) P.p.addScaledVector(dx, (o.r + 0.3 - l) / l); }
@@ -412,7 +413,7 @@ function stepWalk(dt) {
   if (P.ground || (d <= pl.R && vr <= 0)) { if (!P.ground) { P.ground = true; if (audio.on) audio.land(); for (let k = 0; k < 5; k++) pAdd.spawn(P.p.x, P.p.y, P.p.z, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, 0.4, 0.15, 0.5, 1.2, 1.2, 1.3, 0.3, 0, 2); }
     up.copy(P.p).sub(pl.c).normalize(); P.p.copy(pl.c).addScaledVector(up, pl.R); P.v.addScaledVector(up, -P.v.dot(up)); }
   else { // in the air: whichever planet pulls hardest has her (this is how she crosses between the twins)
-    const mine = pl.g * (pl.R / d) ** 2; for (let j = 0; j < PL.length; j++) { if (j === P.cur) continue; const dj = P.p.distanceTo(PL[j].c); if (dj < PL[j].R * 3 && PL[j].g * (PL[j].R / dj) ** 2 > mine * 1.08) { P.cur = j; pl = PL[j]; if (!G.seen[j]) { G.seen[j] = true; place(T(pl.key)); hint('h_twin'); } break; } } }
+    const mine = pl.g * (pl.R / d) ** 2; for (let j = 0; j < PL.length; j++) { if (j === P.cur) continue; const dj = P.p.distanceTo(PL[j].c); if (dj < PL[j].R * 3 && PL[j].g * (PL[j].R / dj) ** 2 > mine * 0.92) { P.cur = j; pl = PL[j]; if (!G.seen[j]) { G.seen[j] = true; place(T(pl.key)); hint('h_twin'); } break; } } }
   // cells, pads, the jump circles, the rocket
   for (const c of cells) if (!c.got && c.pl === P.cur && c.m.position.distanceToSquared(tmpV.copy(P.p).addScaledVector(up, 0.4)) < 1.35) { c.got = true; c.m.visible = false; pick(T('cell')); if (audio.on) audio.chime(cells.filter((q) => q.got && GRP[q.pl] === GRP[c.pl]).length + 1);
     for (let k = 0; k < 18; k++) pAdd.spawn(c.m.position.x, c.m.position.y, c.m.position.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.7, 0.25, 0.03, 1, 4.5, 6, 1, 0, 1.2);
@@ -495,7 +496,7 @@ function step(dt) {
   // creatures and things that turn
   for (const s of slugs) { s.a += s.w * dt; const pl = PL[s.pl], d = tmpV.copy(s.e1).multiplyScalar(Math.cos(s.a)).addScaledVector(s.e2, Math.sin(s.a)), z = tmpV2.copy(s.e1).multiplyScalar(-Math.sin(s.a)).addScaledVector(s.e2, Math.cos(s.a)).multiplyScalar(Math.sign(s.w));
     surf(s.pl, d, 0, s.p); s.g.position.copy(s.p); tmpM.makeBasis(tmpV3.copy(d).cross(z), d, z); s.g.quaternion.setFromRotationMatrix(tmpM); const k = 1 + Math.sin(G.t * 5 + s.a * 9) * 0.12; s.g.scale.set(1.15 / k, 1.15 * k, 1.15 * k); }
-  for (const c of cells) if (!c.got) { c.m.rotateY(dt * 1.8); c.m.scale.setScalar(1 + Math.sin(G.t * 3 + c.h * 7) * 0.08); }
+  for (const c of cells) if (!c.got) { c.m.userData.glow.visible = GRP[c.pl] === GRP[P.cur] && P.mode === 'walk'; c.m.rotateY(dt * 1.8); c.m.scale.setScalar(1 + Math.sin(G.t * 3 + c.h * 7) * 0.08); }
   for (const q of padM) if (q.on) { q.beam.material.opacity = 0.16 + 0.08 * Math.sin(G.t * 5); q.ring.scale.setScalar(1 + 0.05 * Math.sin(G.t * 7)); }
   for (const m of markers) m.m.scale.setScalar(1 + 0.1 * Math.sin(G.t * 4));
   if (PL[5].lavaMat) PL[5].lavaMat.color.setRGB(5 + Math.sin(G.t * 2.3) * 1.2, 1.5 + Math.sin(G.t * 3.1) * 0.3, 0.25);
