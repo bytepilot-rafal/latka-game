@@ -131,18 +131,18 @@ const n3 = (x, y, z, o, s) => (fbm(x + 11, y + 7, o, s) + fbm(y + 3, z + 19, o, 
 const RF = { a: 0, b: 0, m: 0, r: 0 };
 function relief(i, x, y, z) {
   const pl = PL[i], k = pl.kind, s = 40 + i * 13, a = n3(x * 1.6, y * 1.6, z * 1.6, 3, s), b = n3(x * 5, y * 5, z * 5, 3, s + 9); let h = 0, m = 0;
-  if (k === 'grass' || k === 'home') { h = (a - 0.5) * 7 + (b - 0.5) * 0.9; RF.r = h; if (h < pl.wl) { m = 1; h = pl.wl; } }      // rolling hills, and ponds in the hollows
-  else if (k === 'cheese') { const pit = sm(0.57, 0.64, b); h = (a - 0.5) * 2.4 - pit * 0.2; m = pit * 0.6;                         // holes, as cheese should have
+  if (k === 'grass' || k === 'home') { const r = (a - pl.wl) * 7; RF.r = r; if (r < 0) { m = 1; h = -0.1; } else h = sm(pl.kn, pl.kn + 0.8, r) * 0.5 + ((b - 0.5) * 0.22 - 0.1 * sm(0.25, 0, r)) * sm(0, 0.3, r) - 0.1 * (1 - sm(0, 0.3, r)); }      // a ball still: a few low knolls, and shallow ponds
+  else if (k === 'cheese') { const pit = sm(0.57, 0.64, b); h = -pit * 0.14; m = pit * 0.6;                                        // holes, as cheese should have
     for (const c of pl.craters) { const dt = x * c.d.x + y * c.d.y + z * c.d.z; if (dt < c.co) continue; const t = Math.acos(Math.min(1, dt)) / c.ang, bowl = 1 - sm(0.4, 1, t); h += c.dep * (0.36 * Math.exp(-(((t - 1.05) / 0.2) ** 2)) - bowl); if (bowl > m) m = bowl; } }
-  else if (k === 'purple' || k === 'teal') { const q = (a - 0.5) * 13 + 40, fl = Math.floor(q), fr = q - fl; h = (fl - 40 + sm(0.3, 0.7, fr)) * 0.4; m = sm(0.15, 0.5, fr) * sm(0.85, 0.5, fr); RF.r = fl - 40; }      // crystal terraces
-  else if (k === 'ice') { m = sm(0.022, 0, Math.abs(b - 0.5)); h = (a - 0.5) * 3 - m * 0.07; }                                    // smooth swells, hairline cracks
-  else { const c = n3(x * 3 + 2, y * 3, z * 3, 3, s + 5); m = sm(0.03, 0, Math.abs(a - 0.5)); h = (c - 0.5) * 4.2 + (b - 0.5) * 0.8 - m * 0.4; RF.r = c; }      // rough basalt, lava running in the grooves
+  else if (k === 'purple' || k === 'teal') { let q = (a - 0.5) * 13; q = clamp(q > 0 ? Math.max(0, q - 1.1) : Math.min(0, q + 1.3), -1, 2); const fl = Math.floor(q), fr = q - fl; h = (fl + sm(0.3, 0.7, fr)) * 0.26; m = sm(0.15, 0.5, fr) * sm(0.85, 0.5, fr); RF.r = fl; }      // level ground, with a crystal terrace or a sunken floor here and there
+  else if (k === 'ice') { m = sm(0.022, 0, Math.abs(b - 0.5)); h = (a - 0.5) * 0.7 - m * 0.06; }                                  // all but smooth, with hairline cracks
+  else { const c = n3(x * 3 + 2, y * 3, z * 3, 3, s + 5); m = sm(0.03, 0, Math.abs(a - 0.5)); h = sm(0.56, 0.68, c) * 0.55 + (b - 0.5) * 0.45 - m * 0.28; RF.r = c; }      // rough underfoot, a few slag heaps, lava running in shallow grooves
   RF.a = a; RF.b = b; RF.m = m; return h;
 }
 function hgt3(i, x, y, z) { let h = relief(i, x, y, z); for (const f of PL[i].flat) { const dt = x * f.d.x + y * f.d.y + z * f.d.z; if (dt > f.c1) h = lerp(h, f.h, sm(f.c1, f.c0, dt)); } return h; }
 function hgt(i, d) { return hgt3(i, d.x, d.y, d.z); }
 function addFlat(i, d, r) { const R = PL[i].R; PL[i].flat.push({ d: d.clone(), h: hgt(i, d), c0: Math.cos(r / R), c1: Math.cos((r + 2.2) / R) }); }
-for (let i = 0; i < PL.length; i++) { const pl = PL[i]; pl.wl = -99; if (pl.kind !== 'grass' && pl.kind !== 'home') continue; const r = rng(31 + i), hs = []; for (let k = 0; k < 3000; k++) { const d = randDir(r); hs.push(relief(i, d.x, d.y, d.z)); } hs.sort((a, b) => a - b); pl.wl = hs[Math.floor(hs.length * (pl.kind === 'grass' ? 0.1 : 0.14))]; }      // the water stands as high as it takes to flood the lowest tenth of the land
+for (let i = 0; i < PL.length; i++) { const pl = PL[i]; pl.wl = pl.kn = 0; if (pl.kind !== 'grass' && pl.kind !== 'home') continue; const r = rng(31 + i), as = []; for (let k = 0; k < 3000; k++) { const d = randDir(r); as.push(n3(d.x * 1.6, d.y * 1.6, d.z * 1.6, 3, 40 + i * 13)); } as.sort((a, b) => a - b); pl.wl = as[300]; pl.kn = (as[2520] - pl.wl) * 7; }      // ponds fill the lowest tenth of the land, knolls stand on the highest sixth
 const firm = (i) => (d) => { relief(i, d.x, d.y, d.z); const k = PL[i].kind; return !((k === 'grass' || k === 'home' || k === 'cheese') && RF.m > 0.2); };      // not in a pond, not in a hole
 
 let grain = null;
@@ -160,15 +160,15 @@ function planetTex(i) {
   const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const lo = x / W * 6.2832, la = (y / H - 0.5) * 3.1416, cl = Math.cos(la), nx = cl * Math.cos(lo), ny = Math.sin(la), nz = cl * Math.sin(lo);
-    const WATER = PL[i].wl, h = relief(i, nx, ny, nz), a = RF.a, b = RF.b, m = RF.m, r = RF.r; let col, em = 0, ro = 0.92;
+    const WATER = 0, KN = PL[i].kn, h = relief(i, nx, ny, nz), a = RF.a, b = RF.b, m = RF.m, r = RF.r; let col, em = 0, ro = 0.92;
     if (kind === 'grass' || kind === 'home') { const G = kind === 'grass';
-      col = mix(G ? [44, 102, 44] : [30, 128, 120], G ? [136, 188, 76] : [156, 216, 120], sm(WATER, WATER + 1.3, h)); col = mix(col, G ? [38, 88, 40] : [24, 104, 104], sm(0.5, 0.4, b) * 0.45);      // darker in the dips, lighter on the hills
+      col = mix(G ? [44, 102, 44] : [30, 128, 120], G ? [136, 188, 76] : [156, 216, 120], sm(WATER, KN + 0.5, r)); col = mix(col, G ? [38, 88, 40] : [24, 104, 104], sm(0.5, 0.4, b) * 0.45);      // darker in the dips, lighter on the hills
       if (G) col = mix(col, [150, 122, 78], sm(0.57, 0.63, b) * 0.65); else col = mix(col, [236, 150, 190], sm(0.58, 0.64, b) * 0.85);      // bare earth / pink meadows
-      col = mix(col, G ? [156, 150, 138] : [244, 236, 204], sm(WATER + 1.35, WATER + 1.8, h));                                                    // stony tops
+      col = mix(col, G ? [156, 150, 138] : [244, 236, 204], sm(KN + 0.5, KN + 1.1, r) * 0.8);                                                    // stony tops
       col = mix(col, G ? [218, 200, 144] : [240, 224, 196], sm(WATER + 0.2, WATER + 0.03, r));                                     // a sandy shore
       if (m) { col = mix(G ? [98, 200, 206] : [176, 150, 236], G ? [26, 98, 164] : [78, 62, 176], sm(0, 0.55, WATER - r)); ro = 0.08; } }
     else if (kind === 'cheese') { col = mix([230, 176, 52], [251, 224, 116], sm(0.38, 0.62, a)); col = mix(col, [166, 108, 24], Math.min(1, m) * 0.85); ro = 0.62 + m * 0.3; }
-    else if (kind === 'purple' || kind === 'teal') { const A = kind === 'purple' ? [[46, 26, 84], [150, 100, 206]] : [[14, 70, 82], [84, 196, 182]]; col = mix(A[0], A[1], clamp(0.5 + r * 0.17 + (b - 0.5) * 0.6, 0, 1)); col = mix(col, A[0], m * 0.6);
+    else if (kind === 'purple' || kind === 'teal') { const A = kind === 'purple' ? [[46, 26, 84], [150, 100, 206]] : [[14, 70, 82], [84, 196, 182]]; col = mix(A[0], A[1], clamp(0.38 + r * 0.24 + (b - 0.5) * 0.9, 0, 1)); col = mix(col, A[0], m * 0.6);
       em = Math.max(sm(0.016, 0.0, Math.abs(b - 0.5)) * 0.5, sm(0.75, 1, m) * 0.85); col = mix(col, [240, 230, 255], em * 0.6); ro = 0.42 + m * 0.4; }      // every step up glows along its edge
     else if (kind === 'ice') { const snow = sm(0.55, 0.62, a) * sm(0.42, 0.5, b + (a - 0.5)); col = mix([58, 128, 196], [168, 214, 240], sm(0.38, 0.62, b)); col = mix(col, [226, 244, 255], m * 0.85); col = mix(col, [247, 251, 255], snow); ro = 0.07 + snow * 0.75 + m * 0.2; }      // blue glass ice, white cracks, drifts of snow
     else { const wide = sm(0.1, 0.03, Math.abs(a - 0.5)); col = mix([32, 26, 28], [124, 102, 94], sm(0.36, 0.64, r)); col = mix(col, [16, 10, 10], wide * 0.75); em = m; col = mix(col, [255, 130, 34], em); ro = 0.95 - wide * 0.5; }
@@ -264,12 +264,12 @@ function buildPlanets() {
   PL.forEach((pl, i) => {
     const halo = new THREE.Mesh(new THREE.SphereGeometry(pl.R * 1.16, 48, 32), haloMat(pl.glow, 0.55)); halo.position.copy(pl.c); scene.add(halo);
     // what must stay clear: where she lands, the pad or jump circle, the rocket
-    const r = rng(60 + i), keep = [LAND[i]]; const pad = PADS.find((q) => q.pl === i); if (pad) keep.push(pad.n); if (i === 2) keep.push(TW); if (i === 3) keep.push(TW.clone().negate()); if (i === 6) keep.push(ROCKET);
+    const r = rng(60 + i), keep = [LAND[i]]; const pad = PADS.find((q) => q.pl === i); if (pad) keep.push(pad.n); if (i === 2) keep.push(TW); if (i === 3) keep.push(TW.clone().negate()); if (i === 6) { keep.push(ROCKET); const p = rocketPt0(0, 0, 4.2); keep.push(p.sub(pl.c).normalize()); }
     // the lie of the land first, because everything else stands on it: craters on the cheese moon, lava pools on the forge, and level ground wherever something is built
     const dry = firm(i);
-    if (pl.kind === 'cheese') for (const d of pickDirs(r, 15, 0.3, keep)) { const cr = 0.9 + r() * 1.3; pl.craters.push({ d, ang: cr / pl.R, co: Math.cos(cr / pl.R * 1.6), dep: cr * 0.34 }); }
+    if (pl.kind === 'cheese') for (const d of pickDirs(r, 15, 0.3, keep)) { const cr = 0.9 + r() * 1.3; pl.craters.push({ d, ang: cr / pl.R, co: Math.cos(cr / pl.R * 1.6), dep: cr * 0.27 }); }
     const ld = pl.kind === 'lava' ? pickDirs(r, 9, 0.5, keep) : [];
-    keep.forEach((d, k) => addFlat(i, d, k === 0 ? 1.6 : d === ROCKET ? 3 : 2.3)); for (const d of ld) addFlat(i, d, 2);
+    keep.forEach((d, k) => addFlat(i, d, k === 0 ? 1.6 : d === ROCKET ? 4.2 : 2.3)); for (const d of ld) addFlat(i, d, 2);
     { const t = planetTex(i), mat = new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughnessMap, roughness: 1, metalness: pl.kind === 'ice' ? 0.12 : 0, bumpMap: grainTex(Math.round(pl.R * 1.8), Math.round(pl.R * 0.9)), bumpScale: pl.kind === 'ice' ? 0.6 : 2.2 });
       mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= 0.62 + 0.5 * texture2D(bumpMap, vBumpMapUv).r + 0.26 * texture2D(bumpMap, vBumpMapUv * 0.27).r;'); };      // the same grain in the colour, so the ground is not a blur under her paws
       if (t.emissiveMap) { mat.emissiveMap = t.emissiveMap; mat.emissive = new THREE.Color(pl.kind === 'lava' ? 0xffffff : 0x9a9a9a); mat.emissiveIntensity = pl.kind === 'lava' ? 2.6 : 1.3; }
@@ -319,16 +319,74 @@ function buildPlanets() {
   // meteors for the forge planet: a ring that warns, and the stone that comes
   for (let k = 0; k < 3; k++) { const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.5, 0.3), transparent: true, side: THREE.DoubleSide, depthWrite: false })), stone = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 2.6, 0.6) })); ring.visible = stone.visible = false; scene.add(ring, stone); meteors.push({ t: 9, dir: V(), ring, stone }); }
   // Staś's rocket, and the way home
-  { rocket = new THREE.Group(); const white = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.35, metalness: 0.3 }), red = new THREE.MeshStandardMaterial({ color: 0xd43a2c, roughness: 0.45 }), dark = new THREE.MeshStandardMaterial({ color: 0x30343c, roughness: 0.5, metalness: 0.6 });
-    const prof = [[0.0, 5.2], [0.25, 4.9], [0.55, 4.3], [0.8, 3.5], [0.9, 2.6], [0.9, 1.4], [0.78, 0.7], [0.6, 0.55]].map(([x, y]) => new THREE.Vector2(x, y)), body = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), white);
-    const nose = new THREE.Mesh(new THREE.LatheGeometry(prof.slice(0, 3), 28), red); nose.scale.setScalar(1.012); nose.position.y = -0.06;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.915, 0.915, 0.22, 28).translate(0, 1.6, 0), red), noz = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.5, 20).translate(0, 0.32, 0), dark);
-    const win = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 12).scale(1, 1, 0.35).translate(0, 3.2, 0.82), new THREE.MeshStandardMaterial({ color: 0x8fd4ff, emissive: 0x3aa0e0, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 })), rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 22).translate(0, 3.2, 0.86), dark);
-    rocket.add(body, nose, band, noz, win, rim);
-    for (let k = 0; k < 3; k++) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1.0, -0.75); sh.lineTo(1.0, -0.1); sh.lineTo(0.25, 1.5); sh.lineTo(0, 1.5); const f = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.09, bevelEnabled: false }).translate(0.78, 0.75, -0.045), red); f.rotation.y = k * 2.094 + 0.52; rocket.add(f); }
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.2, 16).rotateX(Math.PI).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.6, 0.9), transparent: true, opacity: 0.9, depthWrite: false })); flame.visible = false; rocket.add(flame); rocket.userData.flame = flame;
-    rocket.traverse((o) => { if (o.isMesh && o !== flame) { o.castShadow = true; o.receiveShadow = true; } }); surf(6, ROCKET, 0, rocket.position); orient(ROCKET, 0.6, rocket.quaternion); rocket.userData.home = rocket.position.clone(); scene.add(rocket);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.1, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3020 })); surf(6, ROCKET, 0.1, ring.position); orient(ROCKET, 0, ring.quaternion); scene.add(ring); rocket.userData.ring = ring; }
+  buildRocket();
+}
+// Staś's rocket: riveted hull, portholes, a paw on its side, three fins to stand on, a door that swings open and steps that slide out
+const RS = 1.2, SILL = 1.45, STEP_N = 6;
+function buildRocket() {
+  rocket = new THREE.Group(); const U = rocket.userData, M = (o) => new THREE.MeshStandardMaterial(o);
+  const white = M({ color: 0xf2f0ea, roughness: 0.35, metalness: 0.3 }), red = M({ color: 0xd43a2c, roughness: 0.42, metalness: 0.15 }), dark = M({ color: 0x30343c, roughness: 0.5, metalness: 0.6 }), steel = M({ color: 0xc4cad4, roughness: 0.28, metalness: 0.85 }), seam = M({ color: 0x8e949c, roughness: 0.6, metalness: 0.4 });
+  const glass = M({ color: 0x8fd4ff, emissive: 0x3aa0e0, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 }), add = (g, m, par = rocket) => { const o = new THREE.Mesh(g, m); par.add(o); return o; };
+  const prof = [[0.0, 5.62], [0.1, 5.54], [0.3, 5.15], [0.52, 4.6], [0.72, 3.95], [0.86, 3.2], [0.9, 2.6], [0.9, 1.35], [0.82, 0.85], [0.62, 0.6]].map(([x, y]) => new THREE.Vector2(x, y)), rAt = (y) => { for (let k = 1; k < prof.length; k++) if (y >= prof[k].y) return lerp(prof[k].x, prof[k - 1].x, (y - prof[k].y) / (prof[k - 1].y - prof[k].y)); return 0.62; };
+  add(new THREE.LatheGeometry(prof, 44), white);
+  const nose = add(new THREE.LatheGeometry(prof.slice(0, 4), 44), red); nose.scale.setScalar(1.012); nose.position.y = -0.06;
+  add(new THREE.CylinderGeometry(0.012, 0.018, 0.6, 6).translate(0, 5.85, 0), steel); add(new THREE.SphereGeometry(0.055, 12, 8).translate(0, 6.17, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.8, 0.5) }));      // the aerial, with a little red light on top
+  add(new THREE.CylinderGeometry(0.916, 0.916, 0.16, 44).translate(0, 1.3, 0), red); add(new THREE.CylinderGeometry(rAt(2.72) + 0.014, rAt(2.6) + 0.014, 0.12, 44).translate(0, 2.66, 0), red);
+  for (const y of [0.87, 2.56, 3.2, 3.95, 4.58]) add(new THREE.TorusGeometry(rAt(y) + 0.004, 0.012, 6, 44).rotateX(Math.PI / 2).translate(0, y, 0), seam);       // where the plates of the hull meet
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * 6.2832; if (Math.abs(Math.sin(a / 2)) < 0.3 || Math.cos(a / 2) < -0.95) continue; add(new THREE.BoxGeometry(0.014, 1.13, 0.014).translate(Math.sin(a) * 0.903, 1.97, Math.cos(a) * 0.903), seam); }
+  { const rg = new THREE.SphereGeometry(0.02, 6, 4), rows = [[1.42, 28], [2.5, 28], [3.26, 24], [4.0, 18]], n = rows.reduce((q, r) => q + r[1], 0), rv = new THREE.InstancedMesh(rg, steel, n); let q = 0;      // rivets
+    for (const [y, c] of rows) for (let k = 0; k < c; k++) { const a = k / c * 6.2832, rr = rAt(y) + 0.004; dummy.position.set(Math.sin(a) * rr, y, Math.cos(a) * rr); dummy.quaternion.identity(); dummy.scale.setScalar(1); dummy.updateMatrix(); rv.setMatrixAt(q++, dummy.matrix); } rocket.add(rv); }
+  const port = (y, ang, r) => { const g = new THREE.Group(), z = rAt(y) - r * 0.26; add(new THREE.SphereGeometry(r, 18, 12).scale(1, 1, 0.35).translate(0, y, z), glass, g); add(new THREE.TorusGeometry(r * 1.06, r * 0.19, 8, 24).translate(0, y, z + r * 0.12), steel, g); for (let k = 0; k < 8; k++) add(new THREE.SphereGeometry(r * 0.07, 6, 4).translate(Math.cos(k * 0.785) * r * 1.06, y + Math.sin(k * 0.785) * r * 1.06, z + r * 0.3), dark, g); g.rotation.y = ang; rocket.add(g); };
+  port(3.42, 0, 0.3); port(3.3, 2.094, 0.26); port(3.3, -2.094, 0.26); port(4.25, 1.05, 0.15); port(4.25, -1.05, 0.15);
+  for (const a of [2.6, -2.6]) { add(new THREE.CylinderGeometry(0.035, 0.035, 1.75, 8).translate(Math.sin(a) * 0.945, 1.85, Math.cos(a) * 0.945), steel); for (const y of [1.05, 1.85, 2.65]) add(new THREE.TorusGeometry(0.045, 0.014, 6, 10).rotateX(Math.PI / 2).translate(Math.sin(a) * 0.945, y, Math.cos(a) * 0.945), dark); }      // fuel pipes up the back
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#1d3f7a'; g.beginPath(); g.ellipse(96, 150, 44, 38, 0, 0, 6.3); g.fill(); for (const [x, y, r] of [[44, 92, 17], [80, 66, 18], [118, 68, 18], [150, 96, 17]]) { g.beginPath(); g.ellipse(x, y, r * 0.85, r, 0, 0, 6.3); g.fill(); }      // a paw, and her name
+    g.font = '900 96px Georgia, serif'; g.textBaseline = 'middle'; g.fillText('STAŚ 1', 186, 128); g.fillStyle = '#d43a2c'; g.fillRect(186, 190, 300, 12);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; for (const a0 of [0.3, -1.3]) add(new THREE.CylinderGeometry(0.87, 0.897, 0.42, 20, 1, true, a0, 1.0).translate(0, 2.95, 0), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 })); }
+  // the engine
+  add(new THREE.LatheGeometry([[0.34, 0.66], [0.38, 0.5], [0.5, 0.24], [0.66, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)), 28), M({ color: 0x30343c, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }));
+  for (const y of [0.5, 0.24, 0.05]) add(new THREE.TorusGeometry(y > 0.4 ? 0.385 : y > 0.2 ? 0.505 : 0.665, 0.02, 6, 28).rotateX(Math.PI / 2).translate(0, y, 0), steel);
+  U.glow = add(new THREE.CircleGeometry(0.36, 20).rotateX(Math.PI / 2).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: 0x40160a }));
+  for (let k = 0; k < 3; k++) { const f = new THREE.Group(), sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1.0, -0.75); sh.lineTo(1.0, -0.1); sh.lineTo(0.25, 1.5); sh.lineTo(0, 1.5);      // fins: none of them in front of the door
+    add(new THREE.ExtrudeGeometry(sh, { depth: 0.09, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }).translate(0.78, 0.75, -0.045), red, f); add(new THREE.BoxGeometry(0.5, 0.05, 0.11).rotateZ(-1.13).translate(1.42, 1.02, 0), white, f);
+    add(new THREE.CylinderGeometry(0.2, 0.24, 0.07, 14).translate(1.76, 0.035, 0), dark, f); add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8).translate(1.76, 0.3, 0), steel, f); add(new THREE.CapsuleGeometry(0.07, 0.3, 4, 10).translate(1.83, 0.75, 0), steel, f); f.rotation.y = k * 2.094 + 0.52 + Math.PI; rocket.add(f); }
+  // the door: what is behind it (warm light), the frame round it, the leaf on its hinge
+  const DA = 0.43, dy0 = SILL, dy1 = SILL + 1.08, seg = (r, a, y0, y1) => new THREE.CylinderGeometry(r, r, y1 - y0, 12, 1, true, -a, a * 2).translate(0, (y0 + y1) / 2, 0);
+  add(seg(0.905, DA + 0.06, dy0 - 0.05, dy1 + 0.05), dark); U.inside = add(seg(0.909, DA, dy0, dy1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, 0.5) })); U.inside.visible = false;
+  { const hx = Math.sin(-DA) * 0.92, hz = Math.cos(-DA) * 0.92, d = new THREE.Group(); d.position.set(hx, 0, hz); const leaf = add(seg(0.916, DA, dy0, dy1).translate(-hx, 0, -hz), white, d); leaf.material = M({ color: 0xf2f0ea, roughness: 0.35, metalness: 0.3, side: THREE.DoubleSide });
+    add(seg(0.92, DA, dy0 + 0.08, dy0 + 0.16).translate(-hx, 0, -hz), red, d); add(new THREE.SphereGeometry(0.15, 14, 10).scale(1, 1, 0.3).translate(-hx, dy0 + 0.72, 0.9 - hz), glass, d); add(new THREE.TorusGeometry(0.16, 0.03, 6, 18).translate(-hx, dy0 + 0.72, 0.925 - hz), steel, d); add(new THREE.BoxGeometry(0.05, 0.16, 0.05).translate(0.27 - hx, dy0 + 0.5, 0.89 - hz), steel, d);
+    for (const y of [dy0 + 0.2, dy1 - 0.2]) add(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8).translate(0, y, 0.01), dark, d); rocket.add(d); U.door = d; }
+  add(new THREE.BoxGeometry(0.84, 0.05, 0.32).translate(0, SILL - 0.025, 0.99), steel);      // the sill
+  // the steps: they wait folded under the sill and slide out down to the ground
+  { const st = new THREE.Group(), zf = 1.15 + STEP_N * 0.27, gy = rocketGround(0, zf + 0.1), drop = SILL - gy, rise = drop / (STEP_N + 1); U.steps = []; U.foot = { z: zf + 0.3, y: gy }; U.top = { z: 1.15, y: SILL };
+    for (let k = 1; k <= STEP_N; k++) { const m = add(new THREE.BoxGeometry(0.72, 0.045, 0.25), steel, st); add(new THREE.BoxGeometry(0.72, 0.012, 0.03).translate(0, 0.028, 0.11), red, m); U.steps.push({ m, y: SILL - k * rise, z: 1.15 + (k - 0.5) * 0.27 }); }
+    const L = Math.hypot(drop - rise * 0.5, STEP_N * 0.27), ang = Math.atan2(drop - rise * 0.5, STEP_N * 0.27); U.rails = [];
+    for (const x of [-0.375, 0.375]) { const r = new THREE.Group(); r.position.set(x, SILL - 0.04, 1.13); r.rotation.x = ang; add(new THREE.BoxGeometry(0.035, 0.07, L).translate(0, -0.02, L / 2), dark, r); const hr = add(new THREE.CylinderGeometry(0.018, 0.018, L, 6).rotateX(Math.PI / 2).translate(0, 0.5, L / 2), steel, r); for (const q of [0.12, 0.5, 0.9]) add(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6).translate(0, 0.25, L * q), steel, r); hr.castShadow = true; st.add(r); U.rails.push(r); }
+    rocket.add(st); U.stairs = st; }
+  const flame = add(new THREE.ConeGeometry(0.5, 3.2, 16).rotateX(Math.PI).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.6, 0.9), transparent: true, opacity: 0.9, depthWrite: false })); flame.visible = false; U.flame = flame;
+  rocket.traverse((o) => { if (o.isMesh && o !== flame && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
+  rocket.scale.setScalar(RS); surf(6, ROCKET, 0, rocket.position); orient(ROCKET, 0.6, rocket.quaternion); U.home = rocket.position.clone(); scene.add(rocket); rocket.updateMatrixWorld(true); setBoard(0, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.1, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3020 })); surf(6, ROCKET, 0.1, ring.position); orient(ROCKET, 0, ring.quaternion); scene.add(ring); U.ring = ring;
+}
+const rocketPt0 = (x, y, z) => V(x, y, z).multiplyScalar(RS).applyQuaternion(orient(ROCKET, 0.6, new THREE.Quaternion())).addScaledVector(ROCKET, PL[6].R).add(PL[6].c);      // the same before the land is laid (near enough)
+// a point given in the rocket's own measure (x to its right, z out of the door), set down in the world; and how high the ground is there, in the same measure
+const rkQ = new THREE.Quaternion(), rkV = V();
+function rocketPt(x, y, z, out) { orient(ROCKET, 0.6, rkQ); return out.set(x, y, z).multiplyScalar(RS).applyQuaternion(rkQ).add(surf(6, ROCKET, 0, rkV)); }
+function rocketGround(x, z) { const p = rocketPt(x, 0, z, V()), d = p.clone().sub(PL[6].c).normalize(); return surf(6, d, 0, V()).sub(surf(6, ROCKET, 0, rkV)).dot(ROCKET) / RS; }
+// door (0 shut .. 1 open) and steps (0 folded away .. 1 down)
+function setBoard(door, steps) {
+  const U = rocket.userData; U.door.rotation.y = -1.95 * sm(0, 1, door); U.inside.visible = door > 0.02; U.stairs.visible = steps > 0.01; const e = sm(0, 1, steps);
+  for (const s of U.steps) s.m.position.set(0, lerp(SILL - 0.09, s.y, e), lerp(0.98, s.z, e)); for (const r of U.rails) r.scale.set(1, e, Math.max(0.001, e));
+}
+// where an animal is on its way aboard: u 0..1 round to the foot of the steps, 1..2 up them, 2..3 in through the door
+function board(a, u, dt, speed) {
+  const U = rocket.userData, F = a.from; let x = 0, y, z, up = ROCKET, k = 1;
+  if (u < 1) { const g = sm(0, 1, u), ang = F.ang * (1 - sm(0.1, 1, u)), rad = lerp(lerp(F.rad, Math.max(F.rad, lerp(F.rad, 2.5, Math.min(1, Math.abs(F.ang) * 2))), sm(0, 0.25, u)), U.foot.z, g); x = Math.sin(ang) * lerp(rad, U.foot.z, sm(0.7, 1, u)); z = Math.cos(ang) * lerp(rad, U.foot.z, sm(0.7, 1, u)); y = rocketGround(x, z); }
+  else if (u < 2) { const t = u - 1; z = lerp(U.foot.z, U.top.z, t); y = lerp(U.foot.y, U.top.y, sm(0.04, 0.96, t)) + Math.abs(Math.sin(t * Math.PI * STEP_N)) * 0.05; }
+  else { const t = Math.min(1, u - 2); z = lerp(U.top.z, 0.55, t); y = SILL; k = 1 - 0.3 * t; }
+  rocketPt(x, y, z, tmpV); const mv = tmpV2.copy(tmpV).sub(a.root.position); a.root.position.copy(tmpV); a.root.scale.setScalar(a.s0 * k); a.root.visible = u < 2.85;
+  mv.addScaledVector(up, -mv.dot(up)); if (mv.lengthSq() > 1e-7) { mv.normalize(); if (!a.face) a.face = mv.clone(); else a.face.lerp(mv, Math.min(1, dt * 10)).normalize(); }
+  if (a.face) { tmpM.makeBasis(tmpV3.copy(up).cross(a.face).normalize(), up, tmpV.copy(a.face)); a.root.quaternion.setFromRotationMatrix(tmpM); }
+  a.animate(dt, { speed: u > 0 && u < 3 ? speed : 0, grounded: true, vy: 0, sit: 0, happy: 1, pant: true });
 }
 function makeSlug() {
   const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x8a4fd0, emissive: 0x5a1fa8, emissiveIntensity: 0.6, roughness: 0.35 }), spot = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 1.4) });
@@ -416,9 +474,9 @@ function reset() {
   G.seen = PL.map((_, i) => i === 0); Object.assign(G, { t: 0, time: 0, lives: 3, bones: 0, inv: 0, shake: 0, endT: 0, streak: 0, streakT: 0, metT: 2, eng: 0, far: 0 }); G.hints.clear();
   Object.assign(P, { cur: 0, ground: true, mode: 'walk', fly: null, hasJet: false, spin: 0 }); surf(0, START, 0, P.p); P.v.set(0, 0, 0); P.up.copy(START); P.h.copy(perp(START));
   for (const c of cells) { c.got = false; c.m.visible = true; } for (const b of bones) b.got = false; for (const q of padM) setPad(q, false); for (const m of meteors) { m.t = 9; m.ring.visible = m.stone.visible = false; }
-  rocket.position.copy(rocket.userData.home); rocket.userData.flame.visible = false; rocket.userData.ring.material.color.set(0xff3020); rocket.userData.fuel = false;
+  rocket.position.copy(rocket.userData.home); setBoard(0, 0); rocket.userData.glow.material.color.set(0x40160a); dog.from = cat.from = dog.face = cat.face = null; rocket.userData.flame.visible = false; rocket.userData.ring.material.color.set(0xff3020); rocket.userData.fuel = false;
   scene.add(dog.root, cat.root); dog.root.visible = cat.root.visible = true; dog.root.scale.setScalar(dog.s0); cat.root.scale.setScalar(cat.s0); jetpack.visible = false; for (const f of jetpack.userData.flames) f.visible = false;
-  { const d = ROCKET.clone().addScaledVector(perp(ROCKET), 0.2).normalize(); surf(6, d, 0, cat.root.position); const z = dirTo(cat.root.position, surf(6, LAND[6], 0, tmpV)); z.addScaledVector(d, -z.dot(d)).normalize(); tmpM.makeBasis(tmpV2.copy(d).cross(z), d, z); cat.root.quaternion.setFromRotationMatrix(tmpM); }
+  { const d = rocketPt(1.9, 0, 2.0, V()).sub(PL[6].c).normalize(); surf(6, d, 0, cat.root.position); const z = dirTo(cat.root.position, surf(6, LAND[6], 0, tmpV)); z.addScaledVector(d, -z.dot(d)).normalize(); tmpM.makeBasis(tmpV2.copy(d).cross(z), d, z); cat.root.quaternion.setFromRotationMatrix(tmpM); }
   camUp.copy(P.up); camera.position.copy(P.p).addScaledVector(P.up, 3).addScaledVector(P.h, -6); camLook.copy(P.p);
 }
 function setPad(q, on) { q.on = on; q.ring.material.color.set(on ? 0x20ff70 : 0xff3020); if (on) q.ring.material.color.multiplyScalar(4); q.disc.material.color.set(on ? 0x0c5a2c : 0x301010); q.beam.visible = on; }
@@ -472,8 +530,8 @@ function stepWalk(dt) {
     if (cellsOf(GRP[c.pl]).every((q) => q.got)) { if (GRP[c.pl] === 5) { rocket.userData.fuel = true; rocket.userData.ring.material.color.set(0x20ff70).multiplyScalar(4); pick(T('fuel')); hint('h_go'); } else { const q = padM.find((m) => GRP[m.pd.pl] === GRP[c.pl]); setPad(q, true); pick(T('padOn')); hint('h_pad', false); } if (audio.on) audio.fanfare(); } }
   if (P.ground) {
     for (const q of padM) if (q.pd.pl === P.cur && q.pd.n.dot(up) > Math.cos(1.25 / pl.R)) { if (q.on) launch(q.pd); else hint('h_locked', false); }
-    if (P.cur === 6 && ROCKET.dot(up) > Math.cos(2.4 / pl.R)) { if (rocket.userData.fuel) { G.mode = 'win'; G.endT = 0; if (audio.on) audio.fanfare(); } else hint('h_rocket', false);
-      const dx = tmpV2.copy(P.p).sub(rocket.userData.home), l = dx.length(); if (G.mode !== 'win' && l < 1.3) P.p.addScaledVector(dx, (1.3 - l) / l); }
+    if (P.cur === 6 && ROCKET.dot(up) > Math.cos(2.7 / pl.R)) { if (rocket.userData.fuel) { G.mode = 'win'; G.endT = 0; if (audio.on) audio.fanfare(); } else hint('h_rocket', false);
+      const dx = tmpV2.copy(P.p).sub(rocket.userData.home), l = dx.length(); if (G.mode !== 'win' && l < 1.5) P.p.addScaledVector(dx, (1.5 - l) / l); }
     for (const l of lavas) if (P.cur === 5 && surf(5, l.dir, 0, tmpV3).distanceTo(P.p) < l.r) hurt('lava');
   }
   for (const s of slugs) if (s.pl === P.cur && s.p.distanceToSquared(tmpV.copy(P.p).addScaledVector(up, 0.25)) < 0.72) { tmpV2.copy(P.p).sub(s.p).normalize(); hurt('slug', tmpV2.x, tmpV2.y, tmpV2.z); }
@@ -561,19 +619,26 @@ function step(dt) {
     dog.root.position.copy(P.p); dog.root.visible = !(play && G.inv > 0 && Math.floor(G.t * 14) % 2 === 0);
     const vr = P.v.dot(up), vt = Math.sqrt(Math.max(0, P.v.lengthSq() - vr * vr));
     if (P.mode === 'walk') dog.animate(dt, { speed: title ? 0 : vt, grounded: P.ground, vy: vr, happy: title ? 0.8 : 0.4, pant: true, sit: title ? 1 : 0, lookY: clamp(-input.x * 0.5, -0.6, 0.6) }); else dog.animate(dt, { speed: 0, grounded: false, vy: P.mode === 'jet' ? (input.thrust ? 3 : 0.5) : 4, happy: 0.9, pant: true, wind: 0.7, lookY: clamp(-input.x * 0.5, -0.6, 0.6) }); }
-  cat.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, happy: win ? 1 : 0.3, lookY: Math.sin(G.t * 0.7) * 0.5 });
+  if (!win) cat.animate(dt, { speed: 0, grounded: true, vy: 0, sit: 1, happy: 0.3, lookY: Math.sin(G.t * 0.7) * 0.5 });
   // ---- the end
-  if (win) { G.endT += dt; const e = G.endT, home = rocket.userData.home, k = clamp(e / 1.1, 0, 1), door = tmpV3.copy(home).addScaledVector(ROCKET, 1.2);
-    if (e < 1.1) { for (const a of [dog, cat]) { if (!a.from) a.from = a.root.position.clone(); a.root.position.copy(a.from).lerp(door, k).addScaledVector(ROCKET, Math.sin(k * Math.PI) * 1.6); a.root.scale.setScalar(a.s0 * (1 - 0.8 * k * k)); } dog.animate(dt, { speed: 6, grounded: false, vy: 2, happy: 1 }); }
-    else { dog.root.visible = cat.root.visible = false; const lift = Math.max(0, e - 1.9), h = 2.2 * lift * lift * (1 + lift * 0.5); rocket.position.copy(home).addScaledVector(ROCKET, h).addScaledVector(perp(ROCKET), lift < 0.01 ? Math.sin(e * 60) * 0.03 : 0); const fl = rocket.userData.flame; fl.visible = e > 1.5; fl.scale.set(0.8 + Math.random() * 0.5, 0.7 + Math.random() * 0.8 + Math.min(1.5, lift), 0.8 + Math.random() * 0.5); G.shake = Math.max(G.shake, e < 4 ? 0.25 : 0);
-      if (fl.visible) for (let q = 0; q < 3; q++) { tmpV.copy(perp(ROCKET)).applyAxisAngle(ROCKET, Math.random() * 6.28).multiplyScalar(lift < 0.6 ? 5 + Math.random() * 6 : 1.5).addScaledVector(ROCKET, -5); pAdd.spawn(rocket.position.x, rocket.position.y, rocket.position.z, tmpV.x, tmpV.y, tmpV.z, 0.9, 0.5, 2.2, 5, 2.6, 0.8, 0.6, 0, 1); }
-      if (audio.on && e > 1.5 && e < 6 && Math.random() < dt * 9) audio.rumble(0.5); }
-    if (e > 7.5 && $('end').classList.contains('hidden')) finish(true); }
+  if (win) { G.endT += dt; const e = G.endT, U = rocket.userData, home = U.home, T0 = 7.4, was = e - dt;      // the door opens, the steps come down, in they go, it all shuts, and off
+    const at = (t) => was < t && e >= t;
+    for (const a of [dog, cat]) if (!a.from) { const lp = rocket.worldToLocal(a.root.position.clone()); a.from = { ang: Math.atan2(lp.x, lp.z), rad: Math.max(1.5, Math.hypot(lp.x, lp.z)) }; a.face = null; }
+    setBoard(e < 5 ? clamp((e - 0.1) / 1.1, 0, 1) : 1 - clamp((e - 5.9) / 0.9, 0, 1), e < 4 ? clamp((e - 0.7) / 1.3, 0, 1) : 1 - clamp((e - 5.2) / 0.9, 0, 1));
+    const ud = e < 2.4 ? clamp((e - 0.15) / 2.25, 0, 1) : e < 3.8 ? 1 + (e - 2.4) / 1.4 : 2 + (e - 3.8) / 0.35, uc = e < 3.3 ? clamp((e - 0.5) / 2.8, 0, 1) : e < 4.7 ? 1 + (e - 3.3) / 1.4 : 2 + (e - 4.7) / 0.35;
+    if (ud < 3.2) board(dog, ud, dt, e < 2.4 ? 4 : 3); else dog.root.visible = false; if (uc < 3.2) board(cat, uc, dt, e < 3.3 ? 2.5 : 3); else cat.root.visible = false;
+    if (audio.on) { if (at(0.1)) audio.creak(); if (e > 0.8 && e < 2 && Math.floor(e * 6) !== Math.floor(was * 6)) audio.tone(300 + Math.random() * 60, 0.05, 'square', 0.03); if (e > 2.4 && e < 4.7 && Math.floor(e * 5) !== Math.floor(was * 5)) audio.step(true); if (at(3.9)) audio.bark(); if (at(5.2)) audio.creak(); if (at(6.8)) audio.land(); if (at(T0 - 0.4)) audio.ignite(); }
+    const lift = Math.max(0, e - T0), h = 2.2 * lift * lift * (1 + lift * 0.5), fl = U.flame, burn = e > T0 - 0.4; rocket.position.copy(home).addScaledVector(ROCKET, h).addScaledVector(perp(ROCKET), burn && lift < 0.01 ? Math.sin(e * 60) * 0.03 : 0);
+    fl.visible = burn; fl.scale.set(0.8 + Math.random() * 0.5, 0.7 + Math.random() * 0.8 + Math.min(1.5, lift), 0.8 + Math.random() * 0.5); if (burn) { U.glow.material.color.setRGB(6, 2.6, 0.6); G.shake = Math.max(G.shake, e < T0 + 2.1 ? 0.25 : 0); }
+    if (burn) for (let q = 0; q < 3; q++) { tmpV.copy(perp(ROCKET)).applyAxisAngle(ROCKET, Math.random() * 6.28).multiplyScalar(lift < 0.6 ? 5 + Math.random() * 6 : 1.5).addScaledVector(ROCKET, -5); pAdd.spawn(rocket.position.x, rocket.position.y, rocket.position.z, tmpV.x, tmpV.y, tmpV.z, 0.9, 0.5, 2.2, 5, 2.6, 0.8, 0.6, 0, 1); }
+    if (audio.on && burn && e < T0 + 4.1 && Math.random() < dt * 9) audio.rumble(0.5);
+    if (e > T0 + 5.6 && $('end').classList.contains('hidden')) finish(true); }
   else { dog.from = cat.from = null; }
   if (G.mode === 'over') { G.endT += dt; if (G.endT > 1.6 && $('end').classList.contains('hidden')) finish(false); }
   // ---- camera: always behind her, with her "up" as its own
   G.shake = Math.max(0, G.shake - dt * 1.6); const sh = G.shake * G.shake * 0.5, tall = camera.aspect < 1 ? 1 : 0;
-  if (win) { const a = G.endT * 0.25, side = tmpV.copy(perp(ROCKET)).applyAxisAngle(ROCKET, a); camera.position.lerp(tmpV2.copy(rocket.userData.home).addScaledVector(side, 11 + tall * 4).addScaledVector(ROCKET, 3.2), Math.min(1, dt * 1.6)); camUp.lerp(ROCKET, Math.min(1, dt * 2)).normalize(); camLook.lerp(tmpV3.copy(rocket.position).addScaledVector(ROCKET, 2.4), Math.min(1, dt * 3)); }
+  if (win) { const e = G.endT, far = sm(6.6, 9, e); rocketPt(lerp(3.4 - e * 0.25, 5, far), lerp(1.9, 2.8, far), lerp(6 + tall * 3, 10 + tall * 4, far), tmpV2); camera.position.lerp(tmpV2, Math.min(1, dt * 1.6));      // by the door while they go aboard, then back for the launch
+    camUp.lerp(ROCKET, Math.min(1, dt * 2)).normalize(); camLook.lerp(tmpV3.copy(rocket.position).addScaledVector(ROCKET, lerp(1.9, 3, sm(6.6, 9, G.endT))), Math.min(1, dt * 3)); }
   else if (title) { const a = G.t * 0.16, side = tmpV.copy(perp(P.up)).applyAxisAngle(P.up, a); camera.position.copy(P.p).addScaledVector(side, 4.6).addScaledVector(P.up, 1.7); camUp.copy(P.up); camLook.copy(P.p).addScaledVector(P.up, 0.9); }
   else { const jet = P.mode === 'jet', fly = P.mode === 'fly', back = (jet ? 2.9 : fly ? 5 : 4.1) + tall * 2, hi = jet ? 0.9 : fly ? 1.7 : 1.9 + tall * 0.7;
     const alt = P.mode === 'walk' ? Math.max(0, P.p.distanceTo(PL[P.cur].c) - Math.max(P.gh || 0, PL[P.cur].R)) : 0;      // a high jump: the camera climbs and looks down, so the planet stays in the picture
@@ -612,7 +677,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__space = { G, P, PL, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
+  window.__space = { G, P, PL, setBoard, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, pm: P.mode, cur: P.cur, lives: G.lives, bones: G.bones, cells: cells.filter((c) => c.got).length, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
