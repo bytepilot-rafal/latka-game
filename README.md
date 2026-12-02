@@ -63,8 +63,8 @@ podręcznej i, jeśli jest nowszy, sama przeładowuje się do nowej wersji — z
 | `src/kite.js` | poziom 5 „Latawiec Stasia”: teren, niebo, chmury, lot latawcem (adres z `?level=5`) |
 | `src/sled.js` | poziom 6 „Zima nad Narwią”: zjazd na sankach, ślizganie po lodzie, ognisko (adres z `?level=6`) |
 | `src/mine.js` | poziom 7 „Kopalnia w piwnicy dziadka Lesława”: wózek na szynach, groty, zwrotnice, zawał (adres z `?level=7`) |
-| `src/space.js` | poziom 8 „Łatka w kosmosie”: siedem planetek z własną grawitacją, wyrzutnie, pole asteroid z plecakiem odrzutowym, rakieta do domu (adres z `?level=8`) |
-| `src/testmode.js` | tryb testowy: po wpisaniu słowa `test` na klawiaturze (albo pięciu szybkich dotknięciach tytułu na telefonie) utrata ostatniego życia nie kończy gry; działa w poziomach 2, 4, 5, 6 i 7, wybór jest zapamiętywany, a w rogu widać znaczek TEST |
+| `src/space.js` | poziom 8 „Łatka w kosmosie”: siedem planetek z własną grawitacją i rzeźbą terenu (wzgórza, stawy, kratery, tarasy), wyrzutnie, pole asteroid z plecakiem odrzutowym, rakieta do domu (adres z `?level=8`) |
+| `src/testmode.js` | tryb testowy: po wpisaniu słowa `test` na klawiaturze (albo pięciu szybkich dotknięciach tytułu na telefonie) utrata ostatniego życia nie kończy gry; działa w poziomach 2, 4, 5, 6, 7 i 8, po odświeżeniu strony wyłącza się, a w rogu widać znaczek TEST |
 | `src/real.js` | wspólne elementy naturalnego wyglądu poziomów 3 i 4: niebo, woda, drzewa, ziarnistość terenu, cienie chmur |
 | `src/fur.js` | przełącznik jakości (HQ) i futro Łatki oraz Mili rysowane warstwami |
 | `src/kit.js` | wspólne klocki do budowania scenerii (nowsze poziomy) |

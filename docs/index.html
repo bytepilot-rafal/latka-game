@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261201-222713';
+  window.BUILD = '20261202-213600';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -8293,7 +8293,7 @@ boot().catch((e) => { console.error(e); $('loading').textContent = 'Błąd: ' + 
 // Everything is made here in code: planets, sky, props, creatures, the rocket.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createTextures, sm, lerp, clamp, rng, fbm } from './textures.js';
+import { createTextures, sm, lerp, clamp, rng, fbm, hash } from './textures.js';
 import { buildDog } from './dog.js';
 import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { buildCat } from './cat.js';
@@ -8377,6 +8377,7 @@ const PL = [
   { key: 'p5', c: V(-40, 120, -770), R: 12, g: 14, kind: 'lava', glow: 0xff8a4a },
   { key: 'p6', c: V(34, 176, -868), R: 14, g: 15, kind: 'home', glow: 0x9fffd0 },
 ];
+for (const p of PL) { p.flat = []; p.craters = []; }
 const GRP = [0, 1, 2, 2, 3, 4, 5];                                          // which set of cells each planet belongs to (the twins share one)
 const dirTo = (a, b) => b.clone().sub(a).normalize();
 const START = V(0.2, 1, 0.35).normalize();
@@ -8387,7 +8388,7 @@ const J0 = PL[4].c.clone().addScaledVector(PADS[3].n, 62), M5 = dirTo(PL[5].c, J
 const LAND = [START, PADS[0].m, PADS[1].m, TW.clone().negate(), PADS[2].m, M5, PADS[4].m];        // where she first touches each planet
 const ROCKET = (() => { const m = LAND[6].clone().negate(); return m.addScaledVector(perp(m), 0.5).normalize(); })();
 function perp(n) { const a = Math.abs(n.y) < 0.8 ? YA : XA; return a.clone().cross(n).normalize(); }
-const surf = (i, dir, h = 0, out = V()) => out.copy(PL[i].c).addScaledVector(dir, PL[i].R + h);
+const surf = (i, dir, h = 0, out = V()) => out.copy(PL[i].c).addScaledVector(dir, PL[i].R + hgt(i, dir) + h);      // a spot on the ground (hills and hollows counted)
 // the path through the asteroid field: a lazy corkscrew between J0 and J1
 const JE1 = perp(dirTo(J0, J1)), JE2 = dirTo(J0, J1).cross(JE1).normalize();
 const jetPath = (u, out = V()) => { const k = Math.sin(Math.PI * clamp(u, 0, 1)); return out.copy(J0).lerp(J1, u).addScaledVector(JE1, Math.sin(u * 9.4) * 24 * k).addScaledVector(JE2, Math.sin(u * 6.3 + 1) * 15 * k); };
@@ -8406,31 +8407,77 @@ const SUN = V(0.55, 0.62, 0.56).normalize();
 
 // ------------------------------------------------------------------ building
 const randDir = (r) => { const z = 2 * r() - 1, a = 6.2832 * r(), s = Math.sqrt(1 - z * z); return V(s * Math.cos(a), z, s * Math.sin(a)); };
-function pickDirs(r, n, minAng, avoid) { const out = [], cm = Math.cos(minAng); for (let tries = 0; out.length < n && tries < 4000; tries++) { const d = randDir(r); if (avoid.every((a) => a.dot(d) < cm) && out.every((a) => a.dot(d) < cm)) out.push(d); } return out; }
+function pickDirs(r, n, minAng, avoid, ok) { const out = [], cm = Math.cos(minAng); for (let tries = 0; out.length < n && tries < 4000; tries++) { const d = randDir(r); if (avoid.every((a) => a.dot(d) < cm) && out.every((a) => a.dot(d) < cm) && (!ok || ok(d))) out.push(d); } return out; }
 const orient = (dir, spin = 0, out = new THREE.Quaternion()) => out.setFromUnitVectors(YA, dir).multiply(tmpQ.setFromAxisAngle(YA, spin));
 const tint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
 const n3 = (x, y, z, o, s) => (fbm(x + 11, y + 7, o, s) + fbm(y + 3, z + 19, o, s + 1) + fbm(z + 5, x + 13, o, s + 2)) / 3;      // noise with no seam on a ball
 
-function planetTex(kind, seed) {
-  const W = 512, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
-  let e = null, ed = null; if (kind === 'lava' || kind === 'purple' || kind === 'teal') { e = document.createElement('canvas'); e.width = W; e.height = H; ed = e.getContext('2d').createImageData(W, H); }
+// ---- the lie of the land: every planet has hills and hollows of its own. relief() gives the height of the ground above
+// the plain ball at a spot (and leaves in RF what the painter needs to know about it); hgt() also levels the places
+// where something stands (pads, landing spots, lava pools, the rocket).
+const RF = { a: 0, b: 0, m: 0, r: 0 };
+function relief(i, x, y, z) {
+  const pl = PL[i], k = pl.kind, s = 40 + i * 13, a = n3(x * 1.6, y * 1.6, z * 1.6, 3, s), b = n3(x * 5, y * 5, z * 5, 3, s + 9); let h = 0, m = 0;
+  if (k === 'grass' || k === 'home') { h = (a - 0.5) * 7 + (b - 0.5) * 0.9; RF.r = h; if (h < pl.wl) { m = 1; h = pl.wl; } }      // rolling hills, and ponds in the hollows
+  else if (k === 'cheese') { const pit = sm(0.57, 0.64, b); h = (a - 0.5) * 2.4 - pit * 0.2; m = pit * 0.6;                         // holes, as cheese should have
+    for (const c of pl.craters) { const dt = x * c.d.x + y * c.d.y + z * c.d.z; if (dt < c.co) continue; const t = Math.acos(Math.min(1, dt)) / c.ang, bowl = 1 - sm(0.4, 1, t); h += c.dep * (0.36 * Math.exp(-(((t - 1.05) / 0.2) ** 2)) - bowl); if (bowl > m) m = bowl; } }
+  else if (k === 'purple' || k === 'teal') { const q = (a - 0.5) * 13 + 40, fl = Math.floor(q), fr = q - fl; h = (fl - 40 + sm(0.3, 0.7, fr)) * 0.4; m = sm(0.15, 0.5, fr) * sm(0.85, 0.5, fr); RF.r = fl - 40; }      // crystal terraces
+  else if (k === 'ice') { m = sm(0.022, 0, Math.abs(b - 0.5)); h = (a - 0.5) * 3 - m * 0.07; }                                    // smooth swells, hairline cracks
+  else { const c = n3(x * 3 + 2, y * 3, z * 3, 3, s + 5); m = sm(0.03, 0, Math.abs(a - 0.5)); h = (c - 0.5) * 4.2 + (b - 0.5) * 0.8 - m * 0.4; RF.r = c; }      // rough basalt, lava running in the grooves
+  RF.a = a; RF.b = b; RF.m = m; return h;
+}
+function hgt3(i, x, y, z) { let h = relief(i, x, y, z); for (const f of PL[i].flat) { const dt = x * f.d.x + y * f.d.y + z * f.d.z; if (dt > f.c1) h = lerp(h, f.h, sm(f.c1, f.c0, dt)); } return h; }
+function hgt(i, d) { return hgt3(i, d.x, d.y, d.z); }
+function addFlat(i, d, r) { const R = PL[i].R; PL[i].flat.push({ d: d.clone(), h: hgt(i, d), c0: Math.cos(r / R), c1: Math.cos((r + 2.2) / R) }); }
+for (let i = 0; i < PL.length; i++) { const pl = PL[i]; pl.wl = -99; if (pl.kind !== 'grass' && pl.kind !== 'home') continue; const r = rng(31 + i), hs = []; for (let k = 0; k < 3000; k++) { const d = randDir(r); hs.push(relief(i, d.x, d.y, d.z)); } hs.sort((a, b) => a - b); pl.wl = hs[Math.floor(hs.length * (pl.kind === 'grass' ? 0.1 : 0.14))]; }      // the water stands as high as it takes to flood the lowest tenth of the land
+const firm = (i) => (d) => { relief(i, d.x, d.y, d.z); const k = PL[i].kind; return !((k === 'grass' || k === 'home' || k === 'cheese') && RF.m > 0.2); };      // not in a pond, not in a hole
+
+let grain = null;
+function grainTex(rx, ry) {      // fine grain that repeats without a seam, to roughen the ground close up
+  if (!grain) { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+    const pn = (x, y, p, s) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), w = (q) => ((q % p) + p) % p, A = hash(w(ix), w(iy), s), B = hash(w(ix + 1), w(iy), s), C = hash(w(ix), w(iy + 1), s), D = hash(w(ix + 1), w(iy + 1), s); return A + (B - A) * ux + (C - A) * uy + (A - B - C + D) * ux * uy; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = 0.4 * pn(x / 32, y / 32, 8, 1) + 0.3 * pn(x / 16, y / 16, 16, 2) + 0.2 * pn(x / 8, y / 8, 32, 3) + 0.1 * pn(x / 4, y / 4, 64, 4), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = v * 255; d[i + 3] = 255; }
+    g.putImageData(im, 0, 0); grain = new THREE.CanvasTexture(c); }
+  const t = grain.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return t;
+}
+function planetTex(i) {
+  const kind = PL[i].kind, W = HQ ? 1024 : 512, H = W / 2, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const c = mk(), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, rc = mk(), rim = rc.getContext('2d').createImageData(W, H), rd = rim.data, pr = rng(700 + i);
+  let e = null, ed = null; if (kind === 'lava' || kind === 'purple' || kind === 'teal') { e = mk(); ed = e.getContext('2d').createImageData(W, H); }
   const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const lo = x / W * 6.2832, la = (y / H - 0.5) * 3.1416, cl = Math.cos(la), nx = cl * Math.cos(lo), ny = Math.sin(la), nz = cl * Math.sin(lo);
-    const f = n3(nx * 1.6, ny * 1.6, nz * 1.6, 3, seed), f2 = n3(nx * 5, ny * 5, nz * 5, 3, seed + 9); let col, em = 0;
-    if (kind === 'grass') { col = mix([58, 128, 52], [128, 182, 74], sm(0.38, 0.62, f)); if (f2 > 0.58) col = mix(col, [150, 122, 78], sm(0.58, 0.64, f2) * 0.8); col = mix(col, [44, 96, 44], sm(0.5, 0.2, f2) * 0.5); }
-    else if (kind === 'cheese') { col = mix([236, 186, 62], [250, 220, 110], sm(0.35, 0.65, f)); col = mix(col, [176, 120, 30], sm(0.4, 0.33, f2)); }
-    else if (kind === 'purple' || kind === 'teal') { const A = kind === 'purple' ? [[58, 34, 96], [132, 84, 190]] : [[20, 84, 92], [70, 180, 170]]; col = mix(A[0], A[1], sm(0.36, 0.64, f)); em = sm(0.035, 0.0, Math.abs(f2 - 0.5)); col = mix(col, [240, 230, 255], em * 0.6); }
-    else if (kind === 'ice') { col = mix([150, 196, 232], [240, 248, 255], sm(0.36, 0.62, f)); col = mix(col, [88, 150, 206], sm(0.022, 0.0, Math.abs(f2 - 0.5))); }
-    else if (kind === 'lava') { col = mix([66, 52, 54], [128, 104, 96], sm(0.36, 0.66, f2)); em = sm(0.045, 0.0, Math.abs(f - 0.5)); col = mix(col, [255, 120, 30], em); }
-    else { col = mix([44, 150, 132], [150, 214, 120], sm(0.36, 0.62, f)); if (f2 > 0.6) col = mix(col, [236, 150, 190], sm(0.6, 0.66, f2) * 0.85); }
-    const i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
-    if (ed) { const q = ed.data, k = em * 255; if (kind === 'lava') { q[i] = k; q[i + 1] = k * 0.42; q[i + 2] = k * 0.08; } else if (kind === 'purple') { q[i] = k * 0.7; q[i + 1] = k * 0.4; q[i + 2] = k; } else { q[i] = k * 0.3; q[i + 1] = k; q[i + 2] = k * 0.85; } q[i + 3] = 255; }
+    const WATER = PL[i].wl, h = relief(i, nx, ny, nz), a = RF.a, b = RF.b, m = RF.m, r = RF.r; let col, em = 0, ro = 0.92;
+    if (kind === 'grass' || kind === 'home') { const G = kind === 'grass';
+      col = mix(G ? [44, 102, 44] : [30, 128, 120], G ? [136, 188, 76] : [156, 216, 120], sm(WATER, WATER + 1.3, h)); col = mix(col, G ? [38, 88, 40] : [24, 104, 104], sm(0.5, 0.4, b) * 0.45);      // darker in the dips, lighter on the hills
+      if (G) col = mix(col, [150, 122, 78], sm(0.57, 0.63, b) * 0.65); else col = mix(col, [236, 150, 190], sm(0.58, 0.64, b) * 0.85);      // bare earth / pink meadows
+      col = mix(col, G ? [156, 150, 138] : [244, 236, 204], sm(WATER + 1.35, WATER + 1.8, h));                                                    // stony tops
+      col = mix(col, G ? [218, 200, 144] : [240, 224, 196], sm(WATER + 0.2, WATER + 0.03, r));                                     // a sandy shore
+      if (m) { col = mix(G ? [98, 200, 206] : [176, 150, 236], G ? [26, 98, 164] : [78, 62, 176], sm(0, 0.55, WATER - r)); ro = 0.08; } }
+    else if (kind === 'cheese') { col = mix([230, 176, 52], [251, 224, 116], sm(0.38, 0.62, a)); col = mix(col, [166, 108, 24], Math.min(1, m) * 0.85); ro = 0.62 + m * 0.3; }
+    else if (kind === 'purple' || kind === 'teal') { const A = kind === 'purple' ? [[46, 26, 84], [150, 100, 206]] : [[14, 70, 82], [84, 196, 182]]; col = mix(A[0], A[1], clamp(0.5 + r * 0.17 + (b - 0.5) * 0.6, 0, 1)); col = mix(col, A[0], m * 0.6);
+      em = Math.max(sm(0.016, 0.0, Math.abs(b - 0.5)) * 0.5, sm(0.75, 1, m) * 0.85); col = mix(col, [240, 230, 255], em * 0.6); ro = 0.42 + m * 0.4; }      // every step up glows along its edge
+    else if (kind === 'ice') { const snow = sm(0.55, 0.62, a) * sm(0.42, 0.5, b + (a - 0.5)); col = mix([58, 128, 196], [168, 214, 240], sm(0.38, 0.62, b)); col = mix(col, [226, 244, 255], m * 0.85); col = mix(col, [247, 251, 255], snow); ro = 0.07 + snow * 0.75 + m * 0.2; }      // blue glass ice, white cracks, drifts of snow
+    else { const wide = sm(0.1, 0.03, Math.abs(a - 0.5)); col = mix([32, 26, 28], [124, 102, 94], sm(0.36, 0.64, r)); col = mix(col, [16, 10, 10], wide * 0.75); em = m; col = mix(col, [255, 130, 34], em); ro = 0.95 - wide * 0.5; }
+    const q = (y * W + x) * 4, gr = (pr() - 0.5) * 12; d[q] = col[0] + gr; d[q + 1] = col[1] + gr; d[q + 2] = col[2] + gr; d[q + 3] = 255; rd[q] = rd[q + 1] = rd[q + 2] = ro * 255; rd[q + 3] = 255;
+    if (ed) { const o = ed.data, k = em * 255; if (kind === 'lava') { o[q] = k; o[q + 1] = k * (0.36 + 0.3 * em * em); o[q + 2] = k * 0.08; } else if (kind === 'purple') { o[q] = k * 0.7; o[q + 1] = k * 0.4; o[q + 2] = k; } else { o[q] = k * 0.3; o[q + 1] = k; o[q + 2] = k * 0.85; } o[q + 3] = 255; }
   }
   g.putImageData(im, 0, 0); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  rc.getContext('2d').putImageData(rim, 0, 0); const roughnessMap = new THREE.CanvasTexture(rc); roughnessMap.anisotropy = 4;
   let emissiveMap = null; if (e) { e.getContext('2d').putImageData(ed, 0, 0); emissiveMap = new THREE.CanvasTexture(e); emissiveMap.colorSpace = THREE.SRGBColorSpace; }
-  return { map, emissiveMap };
+  return { map, roughnessMap, emissiveMap };
 }
+// the ball itself, pushed in and out to the shape of the land; the normals come straight from the slope of the ground
+function planetGeo(i) {
+  const R = PL[i].R, sw = HQ ? 240 : 168, g = new THREE.SphereGeometry(R, sw, sw * 0.58 | 0), pos = g.attributes.position, nor = g.attributes.normal, e = 0.011;
+  for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) / R, y = pos.getY(k) / R, z = pos.getZ(k) / R, h = hgt3(i, x, y, z);
+    let tx = z, tz = -x; const tl = Math.hypot(tx, tz); if (tl < 1e-4) { tx = 1; tz = 0; } else { tx /= tl; tz /= tl; } const ux = y * tz, uy = z * tx - x * tz, uz = -y * tx;
+    let ax = x + tx * e, ay = y, az = z + tz * e, l = Math.hypot(ax, ay, az); const g1 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
+    ax = x + ux * e; ay = y + uy * e; az = z + uz * e; l = Math.hypot(ax, ay, az); const g2 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
+    const mx = x - tx * g1 - ux * g2, my = y - uy * g2, mz = z - tz * g1 - uz * g2, ml = Math.hypot(mx, my, mz); nor.setXYZ(k, mx / ml, my / ml, mz / ml); pos.setXYZ(k, x * (R + h), y * (R + h), z * (R + h)); }
+  g.computeBoundingSphere(); return g;
+}
+
 
 function buildSky() {
   skyG = new THREE.Group(); scene.add(skyG);
@@ -8483,7 +8530,7 @@ function haloMat(color, strength, peak = 0.5) {
 const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
 function instanced(geo, mat, i, dirs, opt = {}) {
   const pl = PL[i], r = rng(900 + i * 31 + dirs.length), m = new THREE.InstancedMesh(geo, mat, dirs.length); m.castShadow = opt.shadow !== false; m.receiveShadow = true;
-  dirs.forEach((d, k) => { const s = (opt.s || 1) * (0.75 + r() * 0.5); dummy.position.copy(pl.c).addScaledVector(d, pl.R + (opt.h || 0)); orient(d, r() * 6.28, dummy.quaternion); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (opt.solid) obstacles[i].push({ dir: d, r: opt.solid * s }); });
+  dirs.forEach((d, k) => { const s = (opt.s || 1) * (0.75 + r() * 0.5); surf(i, d, opt.h === undefined ? -0.07 : opt.h, dummy.position); orient(d, r() * 6.28, dummy.quaternion); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (opt.solid) obstacles[i].push({ dir: d, r: opt.solid * s }); });
   scene.add(m); return m;
 }
 const PROP = {};
@@ -8492,7 +8539,6 @@ function makeProps() {
   PROP.tree = mergeGeometries([cyl(0.12, 0.17, 1, 0.5, 0x6b4a2e), cone(0.75, 1.3, 1.4, 0x2f7a3a), cone(0.58, 1.1, 2.1, 0x3c9146), cone(0.38, 0.9, 2.75, 0x4fa856)]);
   PROP.rock = mergeGeometries([tint(new THREE.IcosahedronGeometry(0.55, 0).scale(1, 0.7, 0.85).translate(0, 0.2, 0), 0x8a8f96)]);
   PROP.flower = mergeGeometries([cyl(0.015, 0.015, 0.3, 0.15, 0x3c8a3a, 4), ball(0.07, 0.33, 0xffd84a), ...[0, 1, 2, 3, 4].map((k) => tint(new THREE.IcosahedronGeometry(0.06, 0).translate(Math.cos(k * 1.257) * 0.1, 0.33, Math.sin(k * 1.257) * 0.1), 0xf6f2ff))]);
-  PROP.crater = mergeGeometries([tint(new THREE.TorusGeometry(1.25, 0.28, 6, 18).rotateX(Math.PI / 2).scale(1, 0.55, 1), 0xd9a53c), tint(new THREE.CircleGeometry(1.2, 18).rotateX(-Math.PI / 2).translate(0, 0.03, 0), 0x9a6a1c)]);
   PROP.crystal = mergeGeometries([tint(new THREE.OctahedronGeometry(0.4, 0).scale(1, 2.6, 1).translate(0, 0.8, 0), 0xffffff), tint(new THREE.OctahedronGeometry(0.26, 0).scale(1, 2.2, 1).rotateZ(0.5).translate(0.35, 0.45, 0.1), 0xffffff), tint(new THREE.OctahedronGeometry(0.2, 0).scale(1, 2, 1).rotateZ(-0.6).translate(-0.3, 0.35, -0.1), 0xffffff)]);
   PROP.spike = mergeGeometries([cone(0.42, 2.2, 1.1, 0xd8efff, 6), cone(0.26, 1.3, 0.65, 0xb4dcf8, 5).translate(0.42, 0, 0.1), cone(0.2, 0.9, 0.45, 0xc6e6fb, 5).translate(-0.34, 0, -0.2)]);
   PROP.pillar = mergeGeometries([cyl(0.38, 0.6, 2.2, 1.1, 0x3a3034, 6), cyl(0.26, 0.4, 1.1, 0.55, 0x2c2428, 5).translate(0.6, 0, 0.2), tint(new THREE.IcosahedronGeometry(0.4, 0).translate(0, 2.3, 0), 0x4a3c3c)]);
@@ -8503,26 +8549,32 @@ function makeProps() {
 function buildPlanets() {
   makeProps();
   PL.forEach((pl, i) => {
-    const t = planetTex(pl.kind, 40 + i * 13), mat = new THREE.MeshStandardMaterial({ map: t.map, roughness: pl.kind === 'ice' ? 0.35 : 0.92, metalness: pl.kind === 'ice' ? 0.1 : 0 });
-    if (t.emissiveMap) { mat.emissiveMap = t.emissiveMap; mat.emissive = new THREE.Color(pl.kind === 'lava' ? 0xffffff : 0x9a9a9a); mat.emissiveIntensity = pl.kind === 'lava' ? 3.2 : 1.3; }
-    const m = new THREE.Mesh(new THREE.SphereGeometry(pl.R, 96, 64), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m;
     const halo = new THREE.Mesh(new THREE.SphereGeometry(pl.R * 1.16, 48, 32), haloMat(pl.glow, 0.55)); halo.position.copy(pl.c); scene.add(halo);
     // what must stay clear: where she lands, the pad or jump circle, the rocket
     const r = rng(60 + i), keep = [LAND[i]]; const pad = PADS.find((q) => q.pl === i); if (pad) keep.push(pad.n); if (i === 2) keep.push(TW); if (i === 3) keep.push(TW.clone().negate()); if (i === 6) keep.push(ROCKET);
+    // the lie of the land first, because everything else stands on it: craters on the cheese moon, lava pools on the forge, and level ground wherever something is built
+    const dry = firm(i);
+    if (pl.kind === 'cheese') for (const d of pickDirs(r, 15, 0.3, keep)) { const cr = 0.9 + r() * 1.3; pl.craters.push({ d, ang: cr / pl.R, co: Math.cos(cr / pl.R * 1.6), dep: cr * 0.34 }); }
+    const ld = pl.kind === 'lava' ? pickDirs(r, 9, 0.5, keep) : [];
+    keep.forEach((d, k) => addFlat(i, d, k === 0 ? 1.6 : d === ROCKET ? 3 : 2.3)); for (const d of ld) addFlat(i, d, 2);
+    { const t = planetTex(i), mat = new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughnessMap, roughness: 1, metalness: pl.kind === 'ice' ? 0.12 : 0, bumpMap: grainTex(Math.round(pl.R * 1.8), Math.round(pl.R * 0.9)), bumpScale: pl.kind === 'ice' ? 0.6 : 2.2 });
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= 0.62 + 0.5 * texture2D(bumpMap, vBumpMapUv).r + 0.26 * texture2D(bumpMap, vBumpMapUv * 0.27).r;'); };      // the same grain in the colour, so the ground is not a blur under her paws
+      if (t.emissiveMap) { mat.emissiveMap = t.emissiveMap; mat.emissive = new THREE.Color(pl.kind === 'lava' ? 0xffffff : 0x9a9a9a); mat.emissiveIntensity = pl.kind === 'lava' ? 2.6 : 1.3; }
+      const m = new THREE.Mesh(planetGeo(i), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m; }
     // power cells: three to a set (the twins share theirs: one on the first, two on the second)
-    const nC = i === 2 ? 1 : i === 3 ? 2 : 3, cd = pickDirs(r, nC, 1.0, keep);
+    const nC = i === 2 ? 1 : i === 3 ? 2 : 3, cd = pickDirs(r, nC, 1.0, keep, dry);
     cd.forEach((d) => { const h = pl.kind === 'cheese' ? 3 + r() * 1.6 : 0.95, cm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6.5) })); const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); cm.add(sh); const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.16, 34, 14, 1, true).translate(0, 17.3, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 3.4, 4.6), transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); cm.add(glow); cm.userData.glow = glow;      // a thin pillar of light above each one, to find it from the far side of the hill
       surf(i, d, h, cm.position); orient(d, 0, cm.quaternion); scene.add(cm); const post = pl.kind === 'cheese' ? null : new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 6).translate(0, 0.25, 0), new THREE.MeshStandardMaterial({ color: 0x8892a0, metalness: 0.7, roughness: 0.4 })); if (post) { surf(i, d, 0, post.position); orient(d, 0, post.quaternion); scene.add(post); }
       cells.push({ pl: i, dir: d, h, got: false, m: cm }); keep.push(d); });
     // scenery
-    const free = (n, ang) => pickDirs(r, n, ang, keep);
-    if (pl.kind === 'grass') { instanced(PROP.tree, vcMat, i, free(16, 0.3), { solid: 0.3 }); instanced(PROP.rock, vcMat, i, free(12, 0.22), { solid: 0.45 }); instanced(PROP.flower, vcMat, i, pickDirs(r, 90, 0.06, []), { shadow: false, s: 0.6 }); }
-    else if (pl.kind === 'cheese') { instanced(PROP.crater, vcMat, i, free(13, 0.36), { shadow: false, s: 1.05 }); instanced(PROP.rock, new THREE.MeshStandardMaterial({ color: 0xe0b040, roughness: 0.9, flatShading: true }), i, free(10, 0.25), { solid: 0.45 }); }
+    const free = (n, ang) => pickDirs(r, n, ang, keep.concat(ld), dry);
+    if (pl.kind === 'grass') { instanced(PROP.tree, vcMat, i, free(16, 0.3), { solid: 0.3 }); instanced(PROP.rock, vcMat, i, free(12, 0.22), { solid: 0.45 }); instanced(PROP.flower, vcMat, i, pickDirs(r, 90, 0.06, [], dry), { shadow: false, s: 0.6 }); }
+    else if (pl.kind === 'cheese') { instanced(PROP.rock, new THREE.MeshStandardMaterial({ color: 0xe0b040, roughness: 0.9, flatShading: true }), i, free(10, 0.25), { solid: 0.45 }); }
     else if (pl.kind === 'purple' || pl.kind === 'teal') { const cm = new THREE.MeshStandardMaterial({ color: pl.kind === 'purple' ? 0xb98cff : 0x7ff0df, emissive: pl.kind === 'purple' ? 0x7a3cff : 0x18c8b0, emissiveIntensity: 1.5, roughness: 0.25, flatShading: true }); instanced(PROP.crystal, cm, i, free(13, 0.34), { solid: 0.42 }); instanced(PROP.shroom, vcMat, i, pickDirs(r, 40, 0.1, keep), { shadow: false }); }
     else if (pl.kind === 'ice') { instanced(PROP.spike, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.1, flatShading: true }), i, free(20, 0.3), { solid: 0.42 }); instanced(PROP.rock, new THREE.MeshStandardMaterial({ color: 0xe8f4ff, roughness: 0.5, flatShading: true }), i, free(14, 0.2), { solid: 0.45 }); }
-    else if (pl.kind === 'lava') { instanced(PROP.pillar, vcMat, i, free(14, 0.33), { solid: 0.55 }); const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.5, 0.25) }); const ld = pickDirs(r, 9, 0.5, keep);
-      ld.forEach((d) => { const q = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20).rotateX(-Math.PI / 2), lm); surf(i, d, 0.06, q.position); orient(d, r() * 6, q.quaternion); const rim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.2, 5, 20).rotateX(Math.PI / 2).scale(1, 0.5, 1), new THREE.MeshStandardMaterial({ color: 0x241c1e, roughness: 1, flatShading: true })); q.add(rim); scene.add(q); lavas.push({ dir: d, r: 1.55, m: q }); }); pl.lavaMat = lm; }
-    else { instanced(PROP.puff, vcMat, i, free(18, 0.3), { solid: 0.3 }); instanced(PROP.shroom, vcMat, i, pickDirs(r, 50, 0.09, keep), { shadow: false }); instanced(PROP.flower, vcMat, i, pickDirs(r, 80, 0.06, []), { shadow: false, s: 0.6 }); }
+    else if (pl.kind === 'lava') { instanced(PROP.pillar, vcMat, i, free(14, 0.33), { solid: 0.55 }); const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.5, 0.25) }); 
+      ld.forEach((d) => { const q = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20).rotateX(-Math.PI / 2), lm); surf(i, d, 0.06, q.position); orient(d, r() * 6, q.quaternion); const rim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.2, 5, 20).rotateX(Math.PI / 2).scale(1, 0.5, 1), new THREE.MeshStandardMaterial({ color: 0x241c1e, roughness: 1, flatShading: true })); q.add(rim); scene.add(q); lavas.push({ dir: d, r: 1.55, m: q }); keep.push(d); }); pl.lavaMat = lm; }
+    else { instanced(PROP.puff, vcMat, i, free(18, 0.3), { solid: 0.3 }); instanced(PROP.shroom, vcMat, i, pickDirs(r, 50, 0.09, keep, dry), { shadow: false }); instanced(PROP.flower, vcMat, i, pickDirs(r, 80, 0.06, [], dry), { shadow: false, s: 0.6 }); }
     // bones: two rings round the planet at different tilts
     for (let ring = 0; ring < 2; ring++) { const ax = randDir(r), e1 = perp(ax), e2 = ax.clone().cross(e1), n = Math.round(pl.R * 0.75), a0 = r() * 6; for (let k = 0; k < n; k++) { const a = a0 + k / n * (ring ? 3.6 : 6.2832), d = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)); if (keep.some((q) => q.dot(d) > 0.985)) continue; bones.push({ p: surf(i, d, 0.75), n: d, got: false }); } }
     // space slugs: they go round and round on their own great circle, well away from the pad
@@ -8573,9 +8625,9 @@ function makeSlug() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(g); return g;
 }
 // the curve of a throw from a pad: out along the pad, round in a lazy arc, in along the landing
-function bez(pd) { const a = PL[pd.pl], n = pd.n, p0 = a.c.clone().addScaledVector(n, a.R + 0.5);
+function bez(pd) { const n = pd.n, p0 = surf(pd.pl, n, 0.5);
   if (pd.to === 'jet') { const p3 = J0.clone(), d = p0.distanceTo(p3); return { p0, p1: p0.clone().addScaledVector(n, d * 0.33), p2: p3.clone().addScaledVector(n, -d * 0.33), p3, T: 2.4 }; }
-  const b = PL[pd.to], p3 = b.c.clone().addScaledVector(pd.m, b.R), d = p0.distanceTo(p3), side = perp(n);
+  const p3 = surf(pd.to, pd.m, 0), d = p0.distanceTo(p3), side = perp(n);
   return { p0, p1: p0.clone().addScaledVector(n, d * 0.36).addScaledVector(side, d * 0.2), p2: p3.clone().addScaledVector(pd.m, d * 0.36).addScaledVector(side, d * 0.2), p3, T: clamp(d / 30, 2.4, 4.2) }; }
 function bezAt(b, t, out = V()) { const u = 1 - t; return out.set(0, 0, 0).addScaledVector(b.p0, u * u * u).addScaledVector(b.p1, 3 * u * u * t).addScaledVector(b.p2, 3 * u * t * t).addScaledVector(b.p3, t * t * t); }
 
@@ -8690,15 +8742,15 @@ function stepWalk(dt) {
   up.copy(P.p).sub(pl.c); let d = up.length(); up.divideScalar(d);
   P.h.addScaledVector(up, -P.h.dot(up)); if (P.h.lengthSq() < 1e-6) P.h.copy(perp(up)); P.h.normalize().applyAxisAngle(up, -input.x * 2.7 * dt);
   let vr = P.v.dot(up); const vt = tmpV.copy(P.v).addScaledVector(up, -vr), want = tmpV2.copy(P.h).multiplyScalar(input.y > 0 ? input.y * RUN : input.y * 4);
-  vt.lerp(want, Math.min(1, dt * (P.ground ? (ice ? 1.5 : 11) : 2.2)));
+  vt.lerp(want, Math.min(1, dt * (P.ground ? (ice ? 0.5 : 11) : 2.2)));      // on the ice her paws find almost nothing to push against
   if (!P.ground) { const cap = Math.sqrt(pl.g * d) * 0.58, l = vt.length(); if (l > cap) vt.multiplyScalar(cap / l); }      // never fast enough sideways to go into orbit
   if (!P.ground) vr -= pl.g * (d - pl.R > 9 ? 2.5 : 1) * dt; else vr = 0;      // the same pull at any height: with a pull that faded, one running jump on the weak moon was enough to fly off for good
   P.v.copy(vt).addScaledVector(up, vr); P.p.addScaledVector(P.v, dt);
   // things that stand in the way
   if (P.ground || d - pl.R < 1.6) for (const o of obstacles[P.cur]) { surf(P.cur, o.dir, 0, tmpV3); const dx = tmpV2.copy(P.p).sub(tmpV3), l = dx.length(); if (l < o.r + 0.3 && l > 1e-4) P.p.addScaledVector(dx, (o.r + 0.3 - l) / l); }
-  d = P.p.distanceTo(pl.c);
-  if (P.ground || (d <= pl.R && vr <= 0)) { if (!P.ground) { P.ground = true; if (audio.on) audio.land(); for (let k = 0; k < 5; k++) pAdd.spawn(P.p.x, P.p.y, P.p.z, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, 0.4, 0.15, 0.5, 1.2, 1.2, 1.3, 0.3, 0, 2); }
-    up.copy(P.p).sub(pl.c).normalize(); P.p.copy(pl.c).addScaledVector(up, pl.R); P.v.addScaledVector(up, -P.v.dot(up)); }
+  d = P.p.distanceTo(pl.c); const gr = pl.R + hgt(P.cur, tmpV3.copy(P.p).sub(pl.c).divideScalar(d)); P.gh = gr;      // how high the ground is under her
+  if (P.ground || d <= gr) { if (!P.ground) { P.ground = true; if (audio.on) audio.land(); for (let k = 0; k < 5; k++) pAdd.spawn(P.p.x, P.p.y, P.p.z, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, 0.4, 0.15, 0.5, 1.2, 1.2, 1.3, 0.3, 0, 2); }
+    up.copy(P.p).sub(pl.c).normalize(); P.p.copy(pl.c).addScaledVector(up, gr); P.v.addScaledVector(up, -P.v.dot(up)); }
   else { // in the air: whichever planet pulls hardest has her (this is how she crosses between the twins)
     const mine = pl.g * (pl.R / d) ** 2; for (let j = 0; j < PL.length; j++) { if (j === P.cur) continue; const dj = P.p.distanceTo(PL[j].c); if (dj < PL[j].R * 3 && PL[j].g * (PL[j].R / dj) ** 2 > mine * 0.92) { P.cur = j; pl = PL[j]; if (!G.seen[j]) { G.seen[j] = true; place(T(pl.key)); hint('h_twin'); } break; } } }
   // cells, pads, the jump circles, the rocket
@@ -8730,7 +8782,7 @@ function stepFly(dt) {
     P.fly = null; }
 }
 function stepJet(dt) {
-  tmpQ.setFromAxisAngle(YA, -input.x * 1.9 * dt); P.q.multiply(tmpQ); tmpQ.setFromAxisAngle(XA, -input.y * 1.5 * dt); P.q.multiply(tmpQ).normalize();
+  tmpQ.setFromAxisAngle(YA, -input.x * 1.9 * dt); P.q.multiply(tmpQ); tmpQ.setFromAxisAngle(XA, input.y * 1.5 * dt); P.q.multiply(tmpQ).normalize();      // like a pilot's stick: up dips the nose, down lifts it
   const fw = tmpV.set(0, 0, 1).applyQuaternion(P.q); P.up.set(0, 1, 0).applyQuaternion(P.q); P.h.copy(fw);
   if (input.thrust) P.v.addScaledVector(fw, 20 * dt); if (input.brake) P.v.multiplyScalar(Math.exp(-2.4 * dt));
   const par = P.v.dot(fw); tmpV2.copy(P.v).addScaledVector(fw, -par).multiplyScalar(Math.exp(-1.7 * dt)); P.v.copy(fw).multiplyScalar(par).add(tmpV2).multiplyScalar(Math.exp(-0.12 * dt)); const sp = P.v.length(); if (sp > 30) P.v.multiplyScalar(30 / sp);
@@ -8750,7 +8802,7 @@ function stepJet(dt) {
 function bot() {
   input.thrust = input.brake = false; input.x = input.y = 0;
   if (P.mode === 'jet') { const ax = tmpV2.copy(J1).sub(J0), u = clamp(tmpV3.copy(P.p).sub(J0).dot(ax) / ax.lengthSq(), 0, 1), tg = u > 0.93 ? tmpV3.copy(PL[5].c) : jetPath(u + 0.07, tmpV3), dl = tg.sub(P.p).normalize().applyQuaternion(tmpQ.copy(P.q).invert());
-    input.x = clamp(-dl.x * 3, -1, 1); input.y = clamp(dl.y * 3, -1, 1); input.thrust = dl.z > 0.6 && P.v.length() < 22; input.brake = dl.z < 0.2; return; }
+    input.x = clamp(-dl.x * 3, -1, 1); input.y = clamp(-dl.y * 3, -1, 1); input.thrust = dl.z > 0.6 && P.v.length() < 22; input.brake = dl.z < 0.2; return; }
   if (P.mode !== 'walk') return;
   const i = P.cur, pl = PL[i], left = cells.filter((c) => !c.got && c.pl === i); let tg = null, high = false, hop = false;
   if (left.length) { let best = -2; for (const c of left) { const q = c.dir.dot(P.up); if (q > best) { best = q; tg = c.dir; high = c.h > 1.6; } } }
@@ -8811,7 +8863,7 @@ function step(dt) {
   if (win) { const a = G.endT * 0.25, side = tmpV.copy(perp(ROCKET)).applyAxisAngle(ROCKET, a); camera.position.lerp(tmpV2.copy(rocket.userData.home).addScaledVector(side, 11 + tall * 4).addScaledVector(ROCKET, 3.2), Math.min(1, dt * 1.6)); camUp.lerp(ROCKET, Math.min(1, dt * 2)).normalize(); camLook.lerp(tmpV3.copy(rocket.position).addScaledVector(ROCKET, 2.4), Math.min(1, dt * 3)); }
   else if (title) { const a = G.t * 0.16, side = tmpV.copy(perp(P.up)).applyAxisAngle(P.up, a); camera.position.copy(P.p).addScaledVector(side, 4.6).addScaledVector(P.up, 1.7); camUp.copy(P.up); camLook.copy(P.p).addScaledVector(P.up, 0.9); }
   else { const jet = P.mode === 'jet', fly = P.mode === 'fly', back = (jet ? 2.9 : fly ? 5 : 4.1) + tall * 2, hi = jet ? 0.9 : fly ? 1.7 : 1.9 + tall * 0.7;
-    const alt = P.mode === 'walk' ? Math.max(0, P.p.distanceTo(PL[P.cur].c) - PL[P.cur].R) : 0;      // a high jump: the camera climbs and looks down, so the planet stays in the picture
+    const alt = P.mode === 'walk' ? Math.max(0, P.p.distanceTo(PL[P.cur].c) - Math.max(P.gh || 0, PL[P.cur].R)) : 0;      // a high jump: the camera climbs and looks down, so the planet stays in the picture
     tmpV.copy(P.p).addScaledVector(P.h, -back - alt * 0.45).addScaledVector(yy, hi + alt * 0.55); camera.position.lerp(tmpV, Math.min(1, dt * (jet ? 9 : fly ? 5 : 7))); camUp.lerp(yy, Math.min(1, dt * (fly ? 2.5 : 5))).normalize();
     camLook.lerp(tmpV2.copy(P.p).addScaledVector(yy, (jet ? 0.45 : 0.7) - alt * 0.55).addScaledVector(P.h, jet ? 6 : 2.4), Math.min(1, dt * 10)); }
   camera.up.copy(camUp); camera.lookAt(camLook); if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; }
@@ -8847,7 +8899,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__space = { G, P, PL, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
+  window.__space = { G, P, PL, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, pm: P.mode, cur: P.cur, lives: G.lives, bones: G.bones, cells: cells.filter((c) => c.got).length, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
