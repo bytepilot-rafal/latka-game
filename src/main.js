@@ -13,6 +13,7 @@ import { buildSky } from './sky.js';
 import { Particles, beamMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
 import {} from './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
+import { record, starCount } from './records.js';
 
 const DAY = 360; // seconds of daylight
 
@@ -512,7 +513,7 @@ function cinematic(dt) {
   if (t > 5.9 && door.target === 0) { door.target = 1; audio.rumble(4.8); for (const p of puppies) p.d.root.visible = true; }
   if (door.target === 1 && door.open < 0.98) G.shake = Math.max(G.shake, 0.1);
   world.chamberLight.intensity = 140 * door.open; world.doorSpill.uStrength.value = 1.1 * sm(0, 0.5, door.open) * (1 - sm(0.7, 1, door.open) * 0.5);
-  if (t > 13.8 && G.mode === 'cine') { G.mode = 'win'; audio.fanfare(); $('endTitle').textContent = T('win'); $('endText').textContent = T('winText', fmt(G.winTime)); $('end').classList.remove('hidden'); $('hint').style.opacity = 0; }
+  if (t > 13.8 && G.mode === 'cine') { G.mode = 'win'; audio.fanfare(); record(1, G.winTime < DAY * 0.5 ? 3 : G.winTime < DAY * 0.75 ? 2 : 1, -G.winTime, fmt(G.winTime)); $('endTitle').textContent = T('win'); $('endText').textContent = T('winText', fmt(G.winTime)); $('end').classList.remove('hidden'); $('hint').style.opacity = 0; }
 }
 
 function updatePuppies(dt) {

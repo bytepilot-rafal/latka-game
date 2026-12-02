@@ -16,6 +16,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms, glowMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
 import {} from './testmode.js';      // the "test" code can be typed on any level; it only changes the levels that have lives
+import { record, starCount } from './records.js';
 import { makeUniforms, patchMat, plantTrees, leafBlob } from './real.js';
 
 const $ = (id) => document.getElementById(id);
@@ -408,6 +409,7 @@ function startGame() {
 function toTitle() { reset(); G.mode = 'title'; $('end').classList.add('hidden'); $('title').classList.remove('hidden'); for (const id of ['nTop', 'nAlert', 'sun']) $(id).style.opacity = 0; }
 function finish(win) {
   const left = Math.max(0, NIGHT - G.time), mm = Math.floor(left / 60), ss = String(Math.floor(left % 60)).padStart(2, '0'), stars = left > 240 ? '★★★' : left > 120 ? '★★☆' : '★☆☆';
+  if (win) record(3, starCount(stars), left, `${mm}:${ss}`);
   $('endTitle').textContent = T(win ? 'winT' : 'loseT'); $('endText').textContent = win ? T('winX', `${mm}:${ss}`, stars) : T('loseX', G.home);
   $('end').classList.remove('hidden'); $('menu').style.display = ''; for (const id of ['nTop', 'nAlert', 'sun', 'hint', 'pick', 'nCat']) $(id).style.opacity = 0;
 }

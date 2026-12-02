@@ -49,6 +49,7 @@
   #levels button, #quality button { margin: 0; font-size: 13px; }
   #quality { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
   #quality button.cur { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255, 200, 90, .35); }
+  #levels button small { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .04em; color: var(--gold); opacity: .85; }
   #levels button.cur { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255, 200, 90, .35); }
   #rTop { top: calc(14px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); opacity: 0; text-shadow: 0 1px 5px #000, 0 0 12px rgba(0, 0, 0, .5); }
   #rScore { font-size: clamp(28px, 4.2vw, 46px); line-height: 1; color: var(--gold); }
@@ -216,6 +217,16 @@
     if (once) LEVEL = once; else if (dev && q) LEVEL = q;
     if (!/^[1-8]$/.test(LEVEL)) LEVEL = '1';
     if (q && !dev) history.replaceState(null, '', location.pathname);
+    // the best result so far on each level, under its name
+    window.showRecords = function () {
+      var all = {}; try { all = JSON.parse(localStorage.getItem('latka-records') || '{}'); } catch (e) { /* storage blocked */ }
+      document.querySelectorAll('#levels button').forEach(function (b) {
+        var r = all[b.dataset.lv], el = b.querySelector('small'); if (!r) { if (el) el.remove(); return; }
+        if (!el) { el = document.createElement('small'); b.appendChild(el); }
+        el.textContent = '★★★'.slice(0, r.s) + '☆☆☆'.slice(0, 3 - r.s) + ' · ' + r.l;
+      });
+    };
+    window.showRecords();
     document.querySelectorAll('#levels button').forEach(function (b) {
       if (b.dataset.lv === LEVEL) b.classList.add('cur');
       b.addEventListener('click', function () {

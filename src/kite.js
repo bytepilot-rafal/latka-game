@@ -17,6 +17,7 @@ import { HQ, addFur, DOG_FUR, CAT_FUR } from './fur.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { TEST, spared } from './testmode.js';
+import { record, starCount } from './records.js';
 
 const $ = (id) => document.getElementById(id);
 const TXT = {
@@ -643,6 +644,7 @@ function startGame() {
 function toTitle() { reset(); G.mode = 'title'; $('end').classList.add('hidden'); $('title').classList.remove('hidden'); for (const id of HUDS) $(id).style.opacity = 0; arrow.style.opacity = 0; windEl.style.opacity = 0; }
 function finish(win) {
   const r = G.got / gates.length, stars = win ? (r >= 0.85 && G.lives === 3 ? '★★★' : r >= 0.6 || G.lives === 3 ? '★★☆' : '★☆☆') : '';
+  if (win) record(5, starCount(stars), -G.time, clock(G.time));
   $('endTitle').textContent = T(win ? 'winT' : 'loseT'); $('endText').textContent = win ? T('winX', clock(G.time), G.got, gates.length, G.bones, stars) : T('loseX', G.got, gates.length);
   $('end').classList.remove('hidden'); $('menu').style.display = ''; for (const id of [...HUDS, 'hint', 'pick']) $(id).style.opacity = 0; arrow.style.opacity = 0; windEl.style.opacity = 0;
 }

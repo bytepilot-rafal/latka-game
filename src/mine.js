@@ -11,6 +11,7 @@ import { buildCat } from './cat.js';
 import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
+import { record, starCount } from './records.js';
 import { TILT, askTilt } from './tilt.js';
 import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -456,6 +457,7 @@ function startGame() {
 function toTitle() { if (G.cue) { G.cue.style.opacity = 0; G.cueK = ''; } reset(); G.mode = 'title'; $('end').classList.add('hidden'); $('title').classList.remove('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0; }
 function finish(win) {
   const stars = win ? (G.lives === 3 && G.time < 125 ? '★★★' : G.lives >= 2 ? '★★☆' : '★☆☆') : '';
+  if (win) record(7, starCount(stars), -G.time, clock(G.time));
   $('endTitle').textContent = T(win ? 'winT' : 'loseT'); $('endText').textContent = win ? T('winX', clock(G.time), G.bones, stars) : T('loseX', Math.max(0, Math.round(END - G.s)));
   $('end').classList.remove('hidden'); $('menu').style.display = ''; for (const id of ['rTop', 'rLives', 'rMila', 'hint', 'pick']) $(id).style.opacity = 0; if (tiltEl) tiltEl.style.opacity = 0; if (G.cue) G.cue.style.opacity = 0;
 }
