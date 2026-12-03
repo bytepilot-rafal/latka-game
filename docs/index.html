@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261203-224956';
+  window.BUILD = '20261203-231356';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -8452,7 +8452,7 @@ let touchShown = null;
 const keys = {}, touch = { x: 0, y: 0, jump: false, brake: false }, input = { x: 0, y: 0, thrust: false, brake: false };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, lamp, sun, sunGlow, skyG, boneMesh, jetpack, rocket, earth;
-const tmpV = V(), tmpV2 = V(), tmpV3 = V(), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4(), dummy = new THREE.Object3D(), camUp = V(0, 1, 0), camLook = V(), camY = V();
+const tmpV = V(), tmpV2 = V(), tmpV3 = V(), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4(), dummy = new THREE.Object3D(), camUp = V(0, 1, 0), camLook = V(), camY = V(), camOff = V(), lookOff = V(), tmpV4 = V();
 const golds = [], shields = [], CATH = { d: V(), home: V(), meow: 0 }, TUN = { c: V(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(), R: 10, r: 4, k: 2.4, m: null };
 const snowAt = (a, b) => sm(0.53, 0.6, a) * sm(0.42, 0.5, b + (a - 0.5));      // where snow lies on the ice planet (paws grip there)
 let aura = null, fuelEl = null;
@@ -9150,7 +9150,7 @@ function stepWalk(dt) {
   else { // in the air: whichever planet pulls hardest has her (this is how she crosses between the twins)
     const mine = pl.g * (pl.R / d) ** 2; for (let j = 0; j < PL.length; j++) { if (j === P.cur) continue; const dj = P.p.distanceTo(PL[j].c); if (dj < PL[j].R * 3 && PL[j].g * (PL[j].R / dj) ** 2 > mine * 0.92) { P.cur = j; pl = PL[j]; if (!G.seen[j]) { G.seen[j] = true; place(T(pl.key)); hint('h_twin'); } break; } } }
   // cells, pads, the jump circles, the rocket
-  for (const c of cells) if (!c.got && !c.hid && c.pl === P.cur && c.m.position.distanceToSquared(tmpV.copy(P.p).addScaledVector(up, 0.4)) < (c.lock ? 4 : 1.35)) { if (c.lock) { hint('h_lockc', false); continue; } c.got = true; c.m.visible = false; pick(T('cell')); if (audio.on) audio.chime(cells.filter((q) => q.got && GRP[q.pl] === GRP[c.pl]).length + 1);
+  for (const c of cells) if (!c.got && !c.hid && c.pl === P.cur && c.m.position.distanceToSquared(tmpV.copy(P.p).addScaledVector(up, 0.4)) < (c.lock ? 4 : c.pl === 6 ? 2.4 : 1.35)) { if (c.lock) { hint('h_lockc', false); continue; } c.got = true; c.m.visible = false; pick(T('cell')); if (audio.on) audio.chime(cells.filter((q) => q.got && GRP[q.pl] === GRP[c.pl]).length + 1);
     for (let k = 0; k < 18; k++) pAdd.spawn(c.m.position.x, c.m.position.y, c.m.position.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.7, 0.25, 0.03, 1, 4.5, 6, 1, 0, 1.2);
     if (cellsOf(GRP[c.pl]).every((q) => q.got)) { if (GRP[c.pl] === 5) { rocket.userData.fuel = true; rocket.userData.ring.material.color.set(0x20ff70).multiplyScalar(4); pick(T('fuel')); hint('h_go'); } else { const q = padM.find((m) => GRP[m.pd.pl] === GRP[c.pl]); setPad(q, true); pick(T('padOn')); hint('h_pad', false); } if (audio.on) audio.fanfare(); } }
   if (P.ground) {
@@ -9183,7 +9183,7 @@ function stepFly(dt) {
   if (e < 0.92 && !f.comet) { const vd = tmpV.copy(P.v).normalize(); for (let k = 0; k < 3; k++) if (Math.random() < dt * 75) { const hot = Math.random(); pAdd.spawn(P.p.x - vd.x * 0.5, P.p.y - vd.y * 0.5, P.p.z - vd.z * 0.5, -vd.x * 5 + (Math.random() - 0.5) * 2, -vd.y * 5 + (Math.random() - 0.5) * 2, -vd.z * 5 + (Math.random() - 0.5) * 2, 0.35 + Math.random() * 0.35, 0.5, 0.05, 4, 1.2 + hot * 1.6, 0.25 + hot * 0.5, 0.8, 0, 0.6); } }      // a tail of fire behind her
   if (e >= 1) { P.spin = 0;
     if (f.pd.to === 'jet') { P.mode = 'jet'; P.v.copy(f.pd.n).multiplyScalar(9); const z = f.pd.n, y = tmpV2.copy(f.up0).addScaledVector(z, -f.up0.dot(z)).normalize(); tmpM.makeBasis(tmpV.copy(y).cross(z), y, z); P.q.setFromRotationMatrix(tmpM); place(T('pj')); calibrate(); hint(TILT.on ? 'h_tilt' : 'h_jet'); }
-    else { P.up.copy(f.pd.m); P.h.addScaledVector(P.up, -P.h.dot(P.up)); if (P.h.lengthSq() < 1e-4) P.h.copy(perp(P.up)); P.h.normalize(); arrive(f.pd.to); }
+    else { P.up.copy(f.pd.m); P.h.copy(P.p).sub(camera.position).addScaledVector(P.up, -tmpV.copy(P.p).sub(camera.position).dot(P.up)); if (P.h.lengthSq() < 1e-3) P.h.copy(perp(P.up)); P.h.normalize(); arrive(f.pd.to); }      // she lands facing away from the camera, so the picture does not swing round
     P.fly = null; }
 }
 function stepJet(dt) {
@@ -9295,7 +9295,7 @@ function buildPlanetToys() {
 }
 function resetPlanets() {
   SW.on = false; SW.cell.lock = true; SW.cage.visible = true; SW.btn.material.color.setRGB(2.6, 0.35, 2.1); SW.btn.position.y = 0; SW.beam.visible = SW.icon.visible = true;
-  for (const q of SHR) { q.wob = q.gone = q.cd = q.rev = q.pop = 0; if (q.cell) q.cell.m.scale.setScalar(1); q.m.visible = true; q.m.scale.setScalar(q.s0); q.m.quaternion.copy(q.q0); if (q.cell) { q.cell.hid = true; q.cell.m.visible = false; if (q.cell.post) q.cell.post.visible = false; } }
+  for (const q of SHR) { q.wob = q.gone = q.cd = q.rev = q.pop = 0; if (q.cell) { q.cell.m.scale.setScalar(1); q.cell.pop = false; } q.m.visible = true; q.m.scale.setScalar(q.s0); q.m.quaternion.copy(q.q0); if (q.cell) { q.cell.hid = true; q.cell.m.visible = false; if (q.cell.post) q.cell.post.visible = false; } }
 }
 function stepPlanets(dt, play) {
   const walk = play && P.mode === 'walk';
@@ -9311,12 +9311,12 @@ function stepPlanets(dt, play) {
     if (on && walk && P.cur === 5 && P.v.dot(P.up) < 11) { const dx = tmpV.copy(P.p).sub(q.p), hgt2 = dx.dot(up); if (hgt2 > -0.5 && hgt2 < 1.8 && dx.addScaledVector(up, -hgt2).lengthSq() < 0.9) { P.ground = false; P.v.addScaledVector(P.up, 14.5 - P.v.dot(P.up)); G.shake = Math.max(G.shake, 0.25); buzz(40); if (audio.on) audio.whoosh(); } } }
   // the big mushrooms on Mila's planet: bump one and it wobbles and puffs; if a cell was under it, the mushroom shrinks away and there it is
   if (P.cur === 6) for (const q of SHR) { q.cd -= dt;
-    if (q.rev > 0 && (q.rev -= dt) <= 0) { const c = q.cell, cp = c.m.position; c.hid = false; c.m.visible = true; if (c.post) c.post.visible = true; q.pop = 0.001; pick(T('found')); if (audio.on) audio.chime(4); for (let k = 0; k < 26; k++) pAdd.spawn(cp.x, cp.y, cp.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.7, 0.22, 0.02, 1.4, 5, 6.5, 1, 0, 1.5); }      // the mushroom is gone: now the cell appears
-    if (q.pop > 0) { q.pop = Math.min(1, q.pop + dt * 3.5); const k = sm(0, 1, q.pop); q.cell.m.scale.setScalar(k * (1 + 0.35 * Math.sin(k * Math.PI))); if (q.pop >= 1) q.pop = 0; } if (q.gone > 0) { q.gone += dt * 2.4; const k = 1 - sm(0, 1, q.gone); q.m.scale.set(q.s0 * (0.3 + 0.7 * k), q.s0 * k, q.s0 * (0.3 + 0.7 * k)); if (q.gone >= 1) { q.m.visible = false; q.gone = -1; } }
+    if (q.rev > 0 && (q.rev -= dt) <= 0) q.cell.hid = false;      // a second after it showed, the cell can be taken (at once, if she is still standing by it)
+    if (q.pop > 0) { q.pop = Math.min(1, q.pop + dt * 3.5); const k = sm(0, 1, q.pop); q.cell.m.scale.setScalar(k * (1 + 0.35 * Math.sin(k * Math.PI))); q.cell.pop = q.pop < 1; if (q.pop >= 1) q.pop = 0; } if (q.gone > 0) { q.gone += dt * 2.4; const k = 1 - sm(0, 1, q.gone); q.m.scale.set(q.s0 * (0.3 + 0.7 * k), q.s0 * k, q.s0 * (0.3 + 0.7 * k)); if (q.gone >= 1) { q.m.visible = false; q.gone = -1; } }
     if (q.wob > 0) { q.wob = Math.max(0, q.wob - dt * 1.6); q.m.quaternion.copy(q.q0).multiply(tmpQ.setFromAxisAngle(XA, Math.sin(G.t * 19) * 0.22 * q.wob)); }
     if (walk && q.gone === 0 && q.cd <= 0 && q.p.distanceToSquared(P.p) < 1.05) { q.wob = 1; q.cd = 0.9; const c = q.m.position;
       for (let k = 0; k < 16; k++) pAdd.spawn(c.x + q.dir.x, c.y + q.dir.y, c.z + q.dir.z, (Math.random() - 0.5) * 4 + q.dir.x * 2, (Math.random() - 0.5) * 4 + q.dir.y * 2, (Math.random() - 0.5) * 4 + q.dir.z * 2, 0.9, 0.14, 0.03, 3, 1.4, 2.4, 0.9, 0, 1.5);
-      if (q.cell && q.cell.hid) { q.gone = 0.001; q.rev = 1; if (audio.on) audio.tone(330, 0.5, 'sine', 0.1, 2.2); } else { pick(T('puff')); if (audio.on) audio.tone(260, 0.18, 'sine', 0.1, 0.5); } } }
+      if (q.cell && q.cell.hid) { const cl = q.cell, cp = cl.m.position; q.gone = 0.001; q.rev = 1; cl.m.visible = true; if (cl.post) cl.post.visible = true; q.pop = 0.001; cl.pop = true; cl.m.scale.setScalar(0.001); pick(T('found')); if (audio.on) audio.chime(4); for (let k = 0; k < 26; k++) pAdd.spawn(cp.x, cp.y, cp.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.7, 0.22, 0.02, 1.4, 5, 6.5, 1, 0, 1.5); } else { pick(T('puff')); if (audio.on) audio.tone(260, 0.18, 'sine', 0.1, 0.5); } } }
 }
 function stepExtras(dt, play) {
   stepPlanets(dt, play); rocket.userData.nav.forEach((m, k) => { m.visible = (G.t * 0.9 + k * 0.33) % 1 < 0.55; });
@@ -9389,7 +9389,7 @@ function step(dt) {
   for (const s of slugs) { s.scare = Math.max(0, (s.scare || 0) - dt); s.a += s.w * dt * (s.scare > 0 ? 3.2 : 1); const pl = PL[s.pl], d = tmpV.copy(s.e1).multiplyScalar(Math.cos(s.a)).addScaledVector(s.e2, Math.sin(s.a)), z = tmpV2.copy(s.e1).multiplyScalar(-Math.sin(s.a)).addScaledVector(s.e2, Math.cos(s.a)).multiplyScalar(Math.sign(s.w));
     surf(s.pl, d, 0, s.p); s.g.position.copy(s.p); tmpM.makeBasis(tmpV3.copy(d).cross(z), d, z); s.g.quaternion.setFromRotationMatrix(tmpM); const k = 1 + Math.sin(G.t * (s.scare > 0 ? 24 : 5) + s.a * 9) * 0.12; s.g.scale.set(1.15 / k, 1.15 * k, 1.15 * k); }
   stepExtras(dt, play);
-  for (const c of cells) if (!c.got) { c.m.userData.glow.visible = GRP[c.pl] === GRP[P.cur] && P.mode === 'walk'; c.m.rotateY(dt * 1.8); c.m.scale.setScalar(1 + Math.sin(G.t * 3 + c.h * 7) * 0.08); }
+  for (const c of cells) if (!c.got) { c.m.userData.glow.visible = GRP[c.pl] === GRP[P.cur] && P.mode === 'walk'; c.m.rotateY(dt * 1.8); if (!c.pop) c.m.scale.setScalar(1 + Math.sin(G.t * 3 + c.h * 7) * 0.08); }
   for (const g of golds) if (!g.got) { g.m.rotateY(dt * 2.4); if ((P.cur === g.pl || P.mode !== 'walk') && Math.random() < dt * 5) pAdd.spawn(g.p.x + (Math.random() - 0.5) * 0.9, g.p.y + (Math.random() - 0.5) * 0.9, g.p.z + (Math.random() - 0.5) * 0.9, 0, 0, 0, 0.5, 0.12, 0.0, 6, 5, 2, 1, 0, 0); }
   for (const q of shields) if (!q.got) { q.m.rotation.y += dt * 1.5; q.m.scale.setScalar(1 + 0.08 * Math.sin(G.t * 4)); }
   aura.visible = !!G.shield && play; if (aura.visible) { aura.position.copy(P.p).addScaledVector(P.up, 0.38); aura.scale.setScalar(1 + 0.05 * Math.sin(G.t * 6)); aura.rotation.y += dt; }
@@ -9406,7 +9406,7 @@ function step(dt) {
   if (P.mode === 'jet' || P.mode === 'fly' || G.t < 0.1) { let k = 0; TUN.m.quaternion.copy(TUN.q).multiply(tmpQ.setFromAxisAngle(ZA, G.t * 0.05)); for (const o of rocks) { o.a += o.w * dt; if (o.mv) o.p.copy(o.p0).addScaledVector(o.mv.ax, Math.sin(G.t * o.mv.w + o.mv.ph) * o.mv.amp); dummy.position.copy(o.p); dummy.quaternion.setFromAxisAngle(o.ax, o.a); dummy.scale.setScalar(o.s); dummy.updateMatrix(); rocks.meshes[o.g].setMatrixAt(o.k, dummy.matrix); } for (const m of rocks.meshes) m.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
   earth.rotation.y += dt * 0.01; giant.rotateY(dt * 0.035);
   // ---- Łatka herself
-  const up = P.up, z = tmpV.copy(P.h); if (P.mode === 'walk') z.addScaledVector(up, -z.dot(up)).normalize(); const yy = camY.copy(up); if (P.mode === 'fly') yy.addScaledVector(z, -up.dot(z)).normalize();
+  const up = P.up, z = tmpV.copy(P.h); if (P.mode === 'walk') z.addScaledVector(up, -z.dot(up)).normalize(); const yy = camY.copy(up); if (P.mode === 'fly') { yy.addScaledVector(z, -up.dot(z)); if (yy.lengthSq() < 0.04) yy.copy(camUp).addScaledVector(z, -camUp.dot(z)); if (yy.lengthSq() < 1e-4) yy.copy(perp(z)); yy.normalize(); }      // flying straight down at a planet, 'up' is whatever it was a moment ago
   if (!win) { tmpM.makeBasis(tmpV3.copy(yy).cross(z), yy, z); dog.root.quaternion.setFromRotationMatrix(tmpM); if (P.spin) dog.root.quaternion.multiply(tmpQ.setFromAxisAngle(XA, P.spin)); if (P.mode === 'jet') dog.root.quaternion.multiply(tmpQ.setFromAxisAngle(ZA, clamp(-input.x * 0.5, -0.5, 0.5)));
     dog.root.position.copy(P.p); dog.root.visible = !(play && G.inv > 0 && Math.floor(G.t * 14) % 2 === 0);
     const vr = P.v.dot(up), vt = Math.sqrt(Math.max(0, P.v.lengthSq() - vr * vr));
@@ -9448,13 +9448,20 @@ function step(dt) {
   else if (win) { const e = G.endT, far = sm(6.8, 9.2, e); rocketPt(lerp(3.4 - e * 0.25, 5, far), lerp(1.9, 2.8, far), lerp(6 + tall * 3, 10 + tall * 4, far), tmpV2); camera.position.lerp(tmpV2, Math.min(1, dt * 1.6));      // by the door while they go aboard, then back for the launch
     camUp.lerp(ROCKET, Math.min(1, dt * 2)).normalize(); camLook.lerp(tmpV3.copy(rocket.position).addScaledVector(ROCKET, lerp(1.9, 3, far)), Math.min(1, dt * 3)); }
   else if (title) { const a = G.t * 0.16, side = tmpV.copy(perp(P.up)).applyAxisAngle(P.up, a); camera.position.copy(P.p).addScaledVector(side, 4.6).addScaledVector(P.up, 1.7); camUp.copy(P.up); camLook.copy(P.p).addScaledVector(P.up, 0.9); }
-  else if (P.fly && P.fly.pre > 0) { const k = sm(0.05, 0.75, 1 - P.fly.pre / 1.05), n = P.fly.pd.n;      // on the pad: the camera drops behind her and looks up at the planet she is about to be thrown to
-    tmpV.copy(P.p).addScaledVector(P.h, -4.4).addScaledVector(n, 0.7); camera.position.lerp(tmpV, Math.min(1, dt * 5)); camUp.lerp(n, Math.min(1, dt * 5)).normalize(); camLook.lerp(tmpV2.copy(P.p).addScaledVector(n, 0.7 + k * 13).addScaledVector(P.h, 1.2), Math.min(1, dt * 6)); }
+  else if (P.fly) { const f = P.fly, n = f.pd.n, pre = f.pre > 0, e = pre ? 0 : Math.min(1, f.t / f.b.T);      // thrown from planet to planet: one unbroken move. The camera is held by where it sits relative to her (not by a spot in space it has to catch up with),
+    // so however fast she goes she stays in the middle of the picture; only that relative place glides: behind her on the pad, behind her flight, and at the end round to where it will be once she lands
+    if (pre) { const k = sm(0, 1, 1 - f.pre / 1.05); tmpV.copy(P.h).multiplyScalar(-4.6 - tall * 2).addScaledVector(n, 1.6 - 0.5 * k); tmpV2.copy(n).multiplyScalar(0.7 + 1.4 * k); camUp.lerp(n, Math.min(1, dt * 4)).normalize(); }
+    else { const land = f.pd.to === 'jet' ? 0 : sm(0.62, 1, e); tmpV.copy(P.h).multiplyScalar(-6 - tall * 2).addScaledVector(yy, 1.9); tmpV2.copy(yy).multiplyScalar(0.5).addScaledVector(P.h, 1.2); tmpV3.copy(yy);
+      if (land > 0) { const m = f.pd.m, hc = tmpV4.copy(P.p).sub(camera.position); hc.addScaledVector(m, -hc.dot(m)); if (hc.lengthSq() < 0.01) hc.copy(perp(m)); hc.normalize(); tmpV.multiplyScalar(1 - land).addScaledVector(hc, -(4.1 + tall * 2) * land).addScaledVector(m, (1.9 + tall * 0.7) * land); tmpV2.multiplyScalar(1 - land).addScaledVector(m, 0.7 * land).addScaledVector(hc, 2.4 * land); tmpV3.lerp(m, land); }
+      camUp.lerp(tmpV3, Math.min(1, dt * 3)).normalize(); }
+    camOff.lerp(tmpV, Math.min(1, dt * (pre ? 3.5 : 1.1 + 1.7 * sm(0, 0.35, e)))); { const l = camOff.length(); if (l < 4 && l > 1e-3) camOff.multiplyScalar(4 / l); } lookOff.lerp(tmpV2, Math.min(1, dt * 5)); camera.position.copy(P.p).add(camOff); camLook.copy(P.p).add(lookOff);      // swinging round behind her it keeps its distance, and takes its time just after the blast
+    for (const j of [P.cur, f.pd.to]) if (PL[j]) { const d = tmpV.copy(camera.position).sub(PL[j].c), l = d.length(), lo = PL[j].R + 1.1; if (l < lo) camera.position.copy(PL[j].c).addScaledVector(d, lo / l); } }      // never under the ground
   else { const jet = P.mode === 'jet', fly = P.mode === 'fly', back = (jet ? 2.9 : fly ? 5 : 4.1) + tall * 2, hi = jet ? 0.9 : fly ? 1.7 : 1.9 + tall * 0.7;
     const alt = P.mode === 'walk' ? Math.max(0, P.p.distanceTo(PL[P.cur].c) - Math.max(P.gh || 0, PL[P.cur].R)) : 0;      // a high jump: the camera climbs and looks down, so the planet stays in the picture
     tmpV.copy(P.p).addScaledVector(P.h, -back - alt * 0.45).addScaledVector(yy, hi + alt * 0.55); camera.position.lerp(tmpV, Math.min(1, dt * (jet ? 9 : fly ? 5 : 7))); camUp.lerp(yy, Math.min(1, dt * (fly ? 2.5 : 5))).normalize();
     camLook.lerp(tmpV2.copy(P.p).addScaledVector(yy, (jet ? 0.45 : 0.7) - alt * 0.55).addScaledVector(P.h, jet ? 6 : 2.4), Math.min(1, dt * 10)); }
-  { const pre = P.fly && P.fly.pre > 0, fv = pre ? 64 - 16 * sm(0.15, 0.9, 1 - P.fly.pre / 1.05) : 64 + (P.mode === 'jet' ? 9 * sm(0, 0.6, G.boost || 0) : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); } }
+  camOff.copy(camera.position).sub(P.p); lookOff.copy(camLook).sub(P.p);
+  { const pre = P.fly && P.fly.pre > 0, fv = pre ? 64 - 5 * sm(0.15, 0.9, 1 - P.fly.pre / 1.05) : P.fly ? 64 + 9 * Math.sin(Math.PI * Math.min(1, P.fly.t / P.fly.b.T)) : 64 + (P.mode === 'jet' ? 9 * sm(0, 0.6, G.boost || 0) : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); } }
   camera.up.copy(camUp); camera.lookAt(camLook); if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; }
   skyG.position.copy(camera.position); lamp.position.copy(P.p).addScaledVector(P.up, 1.6).addScaledVector(P.h, 0.6); sun.target.position.copy(win ? rocket.position : P.p); sun.position.copy(sun.target.position).addScaledVector(SUN, 70);
   stepFx(dt, play); pAdd.update(dt);
