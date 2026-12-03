@@ -119,6 +119,9 @@
   body.sled.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
   body.tilt #joyZone { display: none; }
   body.sled.tilt:not(.cart) #bBark { display: none; }
+  body.space.tilt #joyZone { display: block; }
+  body.sled.space.tilt:not(.cart) #bBark { display: grid; }
+  body.space.tilt.jet #joyZone, body.sled.space.tilt.jet:not(.cart) #bBark { display: none; }      /* among the asteroids the phone is tilted to steer: only the jet button is left */
   body.cart.tilt #bBark { right: auto; left: calc(26px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 16px; }
   #bMusic.off { opacity: .45; text-decoration: line-through; }
   body.touch #relics { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); gap: 5px; }

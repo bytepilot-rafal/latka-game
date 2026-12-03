@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261203-073337';
+  window.BUILD = '20261203-073901';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -127,6 +127,9 @@
   body.sled.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
   body.tilt #joyZone { display: none; }
   body.sled.tilt:not(.cart) #bBark { display: none; }
+  body.space.tilt #joyZone { display: block; }
+  body.sled.space.tilt:not(.cart) #bBark { display: grid; }
+  body.space.tilt.jet #joyZone, body.sled.space.tilt.jet:not(.cart) #bBark { display: none; }      /* among the asteroids the phone is tilted to steer: only the jet button is left */
   body.cart.tilt #bBark { right: auto; left: calc(26px + env(safe-area-inset-left)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 16px; }
   #bMusic.off { opacity: .45; text-decoration: line-through; }
   body.touch #relics { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); gap: 5px; }
@@ -8341,6 +8344,7 @@ import { Particles, fogUniforms } from './fx.js';
 import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
 import { record } from './records.js';
+import { TILT, askTilt, calibrate } from './tilt.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -8353,13 +8357,14 @@ const TXT = {
     over: 'Poziom 8', title: 'Łatka w kosmosie', start: 'Start!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Mila schowała się w rakiecie Stasia i odleciała między gwiazdy. Łatka zakłada hełm i rusza za nią: z planetki na planetkę, przez pole asteroid z plecakiem odrzutowym, aż do rakiety, którą trzeba zatankować na drogę do domu.',
     keys: 'A / D lub ← → — obrót · W / S lub ↑ ↓ — bieg · Spacja — skok · z plecakiem: strzałki — kierunek, Spacja — ciąg, Shift — hamulec · M — muzyka',
-    keys_t: 'Lewy kciuk — bieg i obrót · łapa — skok · z plecakiem: kciuk — kierunek, łapa (trzymaj) — ciąg',
+    keys_t: 'Lewy kciuk — bieg i obrót · łapa — skok · z plecakiem: przechylaj telefon — kierunek, łapa (trzymaj) — ciąg',
     k_place: 'Planetka', p0: 'Zielona Górka', p1: 'Serowy Księżyc', p2: 'Bliźniak Fioletowy', p3: 'Bliźniak Turkusowy', p4: 'Lodowa Kula', pj: 'Pole asteroid', p5: 'Żużlowa Kuźnia', p6: 'Planeta Mili',
     bones: (n) => `Kości: ${n}`, time: (t) => `Czas: ${t}`, cellsL: (n, a, b, c) => `Planetka ${n}/7 · ogniwa ${a}/${b}${c}`, jetL: (m) => `Do planety: ${m} m`, bark: 'Hau!', brake: 'Stop',
     h_start: 'Biegnij dookoła planetki i zbierz 3 świecące ogniwa — obudzą wyrzutnię.', h_start_t: 'Biegnij dookoła planetki i zbierz 3 świecące ogniwa — obudzą wyrzutnię.',
     h_pad: 'Wyrzutnia świeci na zielono — wskocz na nią!', h_locked: 'Wyrzutnia śpi. Brakuje ogniw!', h_low: 'Tu grawitacja jest słaba — skacz wysoko po ogniwa!',
     h_twin: 'Bliźniacze planetki są blisko. Stań na świecącym kręgu i skocz na drugą!', h_ice: 'Ślisko! Na zaspach śniegu łapy trzymają. Uważaj na kosmiczne ślimaki — przeskakuj je.',
     h_jet: 'Nieważkość! Strzałki — kierunek, Spacja — ciąg plecaka. Kości to paliwo — leć po nich i omijaj asteroidy.', h_jet_t: 'Nieważkość! Kciuk — kierunek, trzymaj łapę — ciąg plecaka. Kości to paliwo — leć po nich i omijaj asteroidy.',
+    h_tilt: 'Nieważkość! Przechylaj telefon jak kierownicę i od siebie / do siebie — tak lecisz. Trzymaj łapę — ciąg plecaka. Kości to paliwo!',
     h_far: 'Za daleko! Wracaj na szlak z kości.', h_lava: 'Gorąco! Omijaj lawę i uciekaj z migających czerwonych kręgów — tam spadnie meteor.', h_rocket: 'Mila! Zbierz 3 ogniwa — to paliwo do rakiety. Mila pokaże ci, gdzie leżą.', h_go: 'Rakieta zatankowana — biegnij do niej!',
     gold: (n) => `Złota kość ${n}/7!`, shield: 'Tarcza!', shieldPop: 'Tarcza pękła — uff!', h_gold: 'Na każdej planetce jest ukryta złota kość. Zajrzyj na drugą stronę!', h_fuel: 'Brak paliwa! Zbieraj kości — to paliwo do plecaka.', cell: 'Ogniwo!', padOn: 'Wyrzutnia gotowa!', fuel: 'Rakieta zatankowana!', jetGot: 'Plecak odrzutowy!', slug: 'Auć! Kosmiczny ślimak!', rock: 'Bum! Asteroida!', lava: 'Auć! Gorąca lawa!', meteor: 'Bum! Meteor!',
     winT: 'Wracamy do domu!', winX: (t, b, s, g) => `Łatka i Mila wróciły rakietą Stasia prosto na Ziemię. Czas: ${t} · kości: ${b} · złote kości: ${g}/7. ${s}`,
@@ -8369,13 +8374,14 @@ const TXT = {
     over: 'Level 8', title: 'Łatka in space', start: 'Lift off!', again: 'Once more', menu: 'Menu',
     story: 'Mila hid in Staś\'s rocket and flew off among the stars. Łatka puts on a helmet and goes after her: from planet to little planet, across an asteroid field with a jet pack, all the way to the rocket, which needs fuelling for the way home.',
     keys: 'A / D or ← → — turn · W / S or ↑ ↓ — run · Space — jump · with the jet pack: arrows — aim, Space — thrust, Shift — brake · M — music',
-    keys_t: 'Left thumb — run and turn · paw — jump · with the jet pack: thumb — aim, paw (hold) — thrust',
+    keys_t: 'Left thumb — run and turn · paw — jump · with the jet pack: tilt the phone — aim, paw (hold) — thrust',
     k_place: 'Planet', p0: 'Green Knoll', p1: 'Cheese Moon', p2: 'Purple Twin', p3: 'Turquoise Twin', p4: 'Ice Ball', pj: 'Asteroid field', p5: 'Cinder Forge', p6: 'Mila\'s Planet',
     bones: (n) => `Bones: ${n}`, time: (t) => `Time: ${t}`, cellsL: (n, a, b, c) => `Planet ${n}/7 · cells ${a}/${b}${c}`, jetL: (m) => `To the planet: ${m} m`, bark: 'Woof!', brake: 'Stop',
     h_start: 'Run right round the planet and collect 3 glowing cells — they wake the launch pad.', h_start_t: 'Run right round the planet and collect 3 glowing cells — they wake the launch pad.',
     h_pad: 'The launch pad glows green — hop on!', h_locked: 'The pad is asleep. Cells are missing!', h_low: 'Gravity is weak here — jump high for the cells!',
     h_twin: 'The twin planets are close. Stand on the glowing circle and jump across!', h_ice: 'Slippery! Paws grip on the snow drifts. Mind the space slugs — jump over them.',
     h_jet: 'No gravity! Arrows — aim, Space — jet thrust. Bones are fuel — follow them and dodge the asteroids.', h_jet_t: 'No gravity! Thumb — aim, hold the paw — jet thrust. Bones are fuel — follow them and dodge the asteroids.',
+    h_tilt: 'No gravity! Tilt the phone like a steering wheel, and away from you or towards you — that is how you fly. Hold the paw — jet thrust. Bones are fuel!',
     h_far: 'Too far! Back to the trail of bones.', h_lava: 'Hot! Keep off the lava and get out of the flashing red rings — a meteor lands there.', h_rocket: 'Mila! Collect 3 cells — fuel for the rocket. Mila will show you where they are.', h_go: 'The rocket is fuelled — run to it!',
     gold: (n) => `Golden bone ${n}/7!`, shield: 'A shield!', shieldPop: 'The shield burst — phew!', h_gold: 'Every planet hides one golden bone. Look round the far side!', h_fuel: 'Out of fuel! Collect bones — they fuel the jet pack.', cell: 'A cell!', padOn: 'Launch pad ready!', fuel: 'Rocket fuelled!', jetGot: 'A jet pack!', slug: 'Ouch! A space slug!', rock: 'Bang! An asteroid!', lava: 'Ouch! Hot lava!', meteor: 'Bang! A meteor!',
     winT: 'Homeward bound!', winX: (t, b, s, g) => `Łatka and Mila rode Staś's rocket straight back to Earth. Time: ${t} · bones: ${b} · golden bones: ${g}/7. ${s}`,
@@ -9002,6 +9008,7 @@ function reset() {
 function setPad(q, on) { q.on = on; q.ring.material.color.set(on ? 0x20ff70 : 0xff3020); if (on) q.ring.material.color.multiplyScalar(4); q.disc.material.color.set(on ? 0x0c5a2c : 0x301010); q.beam.visible = on; }
 function startGame() {
   if (G.mode !== 'title') return;
+  if (isTouch) askTilt();      // for the flight through the asteroids; asked here because it has to come from a tap
   audio.start(); G.mode = 'play'; $('title').classList.add('hidden'); for (const id of ['rTop', 'rLives', 'rMila']) $(id).style.opacity = 1;
   setTimeout(() => { if (G.mode === 'play') { place(T('p0')); hint('h_start'); } }, 600); setTimeout(() => { if (G.mode === 'play' && P.cur === 0) hint('h_gold'); }, 6500); audio.bark(); dog.bark();
 }
@@ -9071,7 +9078,7 @@ function stepFly(dt) {
   if (Math.random() < dt * 40) pAdd.spawn(P.p.x, P.p.y, P.p.z, (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.7, 0.3, 0.02, 0.8, 3.6, 5, 0.8, 0, 0.5);
   if (e < 0.92) { const vd = tmpV.copy(P.v).normalize(); for (let k = 0; k < 3; k++) if (Math.random() < dt * 75) { const hot = Math.random(); pAdd.spawn(P.p.x - vd.x * 0.5, P.p.y - vd.y * 0.5, P.p.z - vd.z * 0.5, -vd.x * 5 + (Math.random() - 0.5) * 2, -vd.y * 5 + (Math.random() - 0.5) * 2, -vd.z * 5 + (Math.random() - 0.5) * 2, 0.35 + Math.random() * 0.35, 0.5, 0.05, 4, 1.2 + hot * 1.6, 0.25 + hot * 0.5, 0.8, 0, 0.6); } }      // a tail of fire behind her
   if (e >= 1) { P.spin = 0;
-    if (f.pd.to === 'jet') { P.mode = 'jet'; P.v.copy(f.pd.n).multiplyScalar(9); const z = f.pd.n, y = tmpV2.copy(f.up0).addScaledVector(z, -f.up0.dot(z)).normalize(); tmpM.makeBasis(tmpV.copy(y).cross(z), y, z); P.q.setFromRotationMatrix(tmpM); place(T('pj')); hint('h_jet'); }
+    if (f.pd.to === 'jet') { P.mode = 'jet'; P.v.copy(f.pd.n).multiplyScalar(9); const z = f.pd.n, y = tmpV2.copy(f.up0).addScaledVector(z, -f.up0.dot(z)).normalize(); tmpM.makeBasis(tmpV.copy(y).cross(z), y, z); P.q.setFromRotationMatrix(tmpM); place(T('pj')); calibrate(); hint(TILT.on ? 'h_tilt' : 'h_jet'); }
     else { P.up.copy(f.pd.m); P.h.addScaledVector(P.up, -P.h.dot(P.up)); if (P.h.lengthSq() < 1e-4) P.h.copy(perp(P.up)); P.h.normalize(); arrive(f.pd.to); }
     P.fly = null; }
 }
@@ -9129,8 +9136,10 @@ function step(dt) {
   G.t += dt; const play = G.mode === 'play', title = G.mode === 'title', win = G.mode === 'win';
   if (isTouch && touchShown !== play) { touchShown = play; $('touch').classList.toggle('on', play); }
   if (isTouch) { const k = P.mode === 'jet' ? 'brake' : 'bark'; if (shown.bark !== k + lang) { shown.bark = k + lang; $('bBark').textContent = T(k); } }
+  { const j = P.mode === 'jet' && play; if (shown.jet !== j) { shown.jet = j; document.body.classList.toggle('jet', j); } }      // with the phone as the stick, only the jet button stays on the screen
   if (G.bot && play) bot();
-  else { input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, -1, 1); input.y = clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y, -1, 1); input.thrust = !!(keys.Space || touch.jump); input.brake = !!(keys.ShiftLeft || keys.ShiftRight || touch.brake); }
+  else { input.x = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.x, -1, 1); input.y = clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y, -1, 1); input.thrust = !!(keys.Space || touch.jump); input.brake = !!(keys.ShiftLeft || keys.ShiftRight || touch.brake);
+    if (TILT.on && P.mode === 'jet') { input.x = clamp(input.x + TILT.x, -1, 1); input.y = clamp(input.y + TILT.y, -1, 1); } }      // among the asteroids the phone itself is the stick
   if (play) { G.time += dt; G.inv = Math.max(0, G.inv - dt); G.streakT -= dt;
     if (P.mode === 'walk') stepWalk(dt); else if (P.mode === 'fly') stepFly(dt); else stepJet(dt);
     for (const b of bones) if (!b.got && b.p.distanceToSquared(tmpV.copy(P.p).addScaledVector(P.up, 0.3)) < (P.mode === 'walk' ? 1.1 : 6.5)) gotBone(b);
