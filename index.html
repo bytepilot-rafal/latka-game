@@ -226,7 +226,7 @@
       document.querySelectorAll('#levels button').forEach(function (b) {
         var r = all[b.dataset.lv], el = b.querySelector('small'); if (!r) { if (el) el.remove(); return; }
         if (!el) { el = document.createElement('small'); b.appendChild(el); }
-        el.textContent = '★★★'.slice(0, r.s) + '☆☆☆'.slice(0, 3 - r.s) + ' · ' + r.l;
+        el.textContent = '★★★'.slice(0, r.s) + '☆☆☆'.slice(0, 3 - r.s) + ' · ' + r.l + (r.m ? ' · 🏅' + r.m : '');
       });
     };
     window.showRecords();
