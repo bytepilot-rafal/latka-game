@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261203-223625';
+  window.BUILD = '20261203-224956';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -8462,7 +8462,7 @@ const SUN = V(0.55, 0.62, 0.56).normalize();
 const PAR = [20, 32, 36, 40, 30, 26, 30], SEG = [0, 1, 2, 2, 3, 5, 6];
 const HI = new Map(), GEY = [], SHR = [], SW = { dir: null, on: false, cell: null };      // cells hung high (over a pond, over a geyser); geysers; big mushrooms; the switch on the twins
 const rings = [], crystals = [], COM = { e1: V(), e2: V(), a: 0, p: V(), v: V(0, 0, 1), m: null, ride: false, cd: 0 };
-let medEl = null, medT = 0, crackEl = null, jetLight = null, giant = null;
+let catMark = null, medEl = null, medT = 0, crackEl = null, jetLight = null, giant = null;
 
 // ------------------------------------------------------------------ building
 const randDir = (r) => { const z = 2 * r() - 1, a = 6.2832 * r(), s = Math.sqrt(1 - z * z); return V(s * Math.cos(a), z, s * Math.sin(a)); };
@@ -8748,7 +8748,7 @@ function buildPlanets() {
     const nC = i === 2 ? 1 : i === 3 ? 2 : 3, cd = pickDirs(r, nC, 1.0, keep, dry);
     if (i === 0) { const r5 = rng(55); let bd = null, bs = 0; for (let t = 0; t < 6000; t++) { const d = randDir(r5); relief(0, d.x, d.y, d.z); if (RF.m - RF.r > bs && keep.every((q) => q.dot(d) < 0.86) && cd.slice(1).every((q) => q.dot(d) < 0.7)) { bd = d; bs = RF.m - RF.r; } } if (bd) { cd[0] = bd; HI.set(bd, 4.4); } }      // one cell hangs high over the middle of a pond: only a jump off the springy water reaches it
     if (i === 5) { HI.set(cd[0], 5.2); GEY.push({ dir: cd[0] }); }      // and one high over a geyser on the forge planet
-    cd.forEach((d) => { const h = HI.get(d) || (pl.kind === 'cheese' ? 3 + r() * 1.6 : 0.95), cm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6.5) })); const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); cm.add(sh); const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.16, 34, 14, 1, true).translate(0, 17.3, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 3.4, 4.6), transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); cm.add(glow); cm.userData.glow = glow;      // a thin pillar of light above each one, to find it from the far side of the hill
+    cd.forEach((d) => { const h = HI.get(d) || (pl.kind === 'cheese' ? 5.3 + r() * 0.3 : 0.95), cm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 5, 6.5) })); const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); cm.add(sh); const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.16, 34, 14, 1, true).translate(0, 17.3, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 3.4, 4.6), transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); cm.add(glow); cm.userData.glow = glow;      // a thin pillar of light above each one, to find it from the far side of the hill
       surf(i, d, h, cm.position); orient(d, 0, cm.quaternion); scene.add(cm); const post = pl.kind === 'cheese' || HI.has(d) ? null : new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 6).translate(0, 0.25, 0), new THREE.MeshStandardMaterial({ color: 0x8892a0, metalness: 0.7, roughness: 0.4 })); if (post) { surf(i, d, 0, post.position); orient(d, 0, post.quaternion); scene.add(post); }
       cells.push({ pl: i, dir: d, h, got: false, m: cm, post }); keep.push(d); });
     // scenery
@@ -9221,6 +9221,7 @@ function catHelp(dt, play) {
   if (go) { const ax = tmpV.copy(d).cross(tg); if (ax.lengthSq() < 1e-8) ax.copy(perp(d)); d.applyAxisAngle(ax.normalize(), Math.min(ang - stop, 6 * dt / R)).normalize(); } else at = tg !== CATH.home;
   surf(6, d, 0, cat.root.position); const look = go ? tg : tmpV2.copy(P.p).sub(PL[6].c).normalize(), z = tmpV.copy(look).addScaledVector(d, -look.dot(d)); if (z.lengthSq() < 1e-6) z.copy(perp(d)); z.normalize();
   if (!CATH.z) CATH.z = z.clone(); else CATH.z.lerp(z, Math.min(1, dt * 8)).addScaledVector(d, -CATH.z.dot(d)).normalize(); tmpM.makeBasis(tmpV3.copy(d).cross(CATH.z), d, CATH.z); cat.root.quaternion.setFromRotationMatrix(tmpM);
+  catMark.visible = play && P.cur === 6; if (catMark.visible) { catMark.position.copy(cat.root.position); orient(d, G.t * 1.5, catMark.quaternion); catMark.children[1].position.y = Math.sin(G.t * 3) * 0.12; catMark.children[0].material.opacity = 0.17 + 0.05 * Math.sin(G.t * 2.2); }
   cat.animate(dt, { speed: go ? 6 : 0, grounded: true, vy: 0, sit: go ? 0 : 1, happy: at ? 1 : 0.3, lookY: go ? 0 : Math.sin(G.t * 0.7) * 0.4 });
   if (at && play && P.cur === 6) { CATH.meow -= dt; if (CATH.meow <= 0) { CATH.meow = 2.4; if (audio.on) audio.meow(1 + Math.random() * 0.15); for (let k = 0; k < 6; k++) pAdd.spawn(cat.root.position.x + d.x * 1.1, cat.root.position.y + d.y * 1.1, cat.root.position.z + d.z * 1.1, (Math.random() - 0.5) * 2 + d.x * 2, (Math.random() - 0.5) * 2 + d.y * 2, (Math.random() - 0.5) * 2 + d.z * 2, 0.6, 0.16, 0.02, 5, 4, 1, 1, 0, 0.5); } }
 }
@@ -9264,6 +9265,8 @@ function buildExtras() {
   { const dg = new THREE.IcosahedronGeometry(1, 0), dp = dg.attributes.position; for (let k = 0; k < dp.count; k++) { tmpV.fromBufferAttribute(dp, k); const q = 0.7 + 0.6 * hash(tmpV.x * 7 + tmpV.y * 13, tmpV.z * 5); dp.setXYZ(k, tmpV.x * q, tmpV.y * q * 0.8, tmpV.z * q); } dg.computeVertexNormals();      // splinters that fly when rocks knock together
     FX.debM = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0x7d7268, roughness: 1, flatShading: true }), 64); FX.debM.frustumCulled = false; dummy.scale.setScalar(0.0001); dummy.updateMatrix(); for (let k = 0; k < 64; k++) { FX.debM.setMatrixAt(k, dummy.matrix); FX.deb.push({ p: V(), v: V(), ax: V(1, 0, 0), s: 0.2, life: 0, l0: 1 }); } dummy.scale.setScalar(1); scene.add(FX.debM); }
   buildPlanetToys();
+  { catMark = new THREE.Group(); const am = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });      // so Mila can be found from far off: fainter and thinner than the pillars over the cells
+    catMark.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 26, 12, 1, true).translate(0, 14.6, 0), am(new THREE.Color(3.2, 1.9, 0.7), 0.2)), new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI).translate(0, 1.75, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.8, 0.6) }))); catMark.visible = false; scene.add(catMark); }
   jetLight = new THREE.PointLight(0xffa860, 0, 46, 1); scene.add(jetLight);      // the flame of the jet pack lights the rocks she passes
   FX.cm = [...new Set(crystals.map((c) => c.mesh))];
   medEl = document.createElement('div'); medEl.style.cssText = 'position:fixed;left:50%;top:27%;transform:translateX(-50%);padding:7px 18px;border-radius:20px;background:rgba(12,9,6,.6);border:1.5px solid rgba(255,210,122,.7);color:#ffd27a;font:italic 600 clamp(15px,2.4vw,22px) Georgia,serif;white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none;z-index:6'; document.body.appendChild(medEl);
@@ -9292,7 +9295,7 @@ function buildPlanetToys() {
 }
 function resetPlanets() {
   SW.on = false; SW.cell.lock = true; SW.cage.visible = true; SW.btn.material.color.setRGB(2.6, 0.35, 2.1); SW.btn.position.y = 0; SW.beam.visible = SW.icon.visible = true;
-  for (const q of SHR) { q.wob = q.gone = q.cd = 0; q.m.visible = true; q.m.scale.setScalar(q.s0); q.m.quaternion.copy(q.q0); if (q.cell) { q.cell.hid = true; q.cell.m.visible = false; if (q.cell.post) q.cell.post.visible = false; } }
+  for (const q of SHR) { q.wob = q.gone = q.cd = q.rev = q.pop = 0; if (q.cell) q.cell.m.scale.setScalar(1); q.m.visible = true; q.m.scale.setScalar(q.s0); q.m.quaternion.copy(q.q0); if (q.cell) { q.cell.hid = true; q.cell.m.visible = false; if (q.cell.post) q.cell.post.visible = false; } }
 }
 function stepPlanets(dt, play) {
   const walk = play && P.mode === 'walk';
@@ -9307,11 +9310,13 @@ function stepPlanets(dt, play) {
     if (near && audio.on) { if (!q.w && warn) audio.burst(140, 1, 0.5, 0.08, 'lowpass'); if (!q.o && on) audio.burst(1400, 0.7, 0.8, 0.1, 'highpass'); } q.w = warn; q.o = on;
     if (on && walk && P.cur === 5 && P.v.dot(P.up) < 11) { const dx = tmpV.copy(P.p).sub(q.p), hgt2 = dx.dot(up); if (hgt2 > -0.5 && hgt2 < 1.8 && dx.addScaledVector(up, -hgt2).lengthSq() < 0.9) { P.ground = false; P.v.addScaledVector(P.up, 14.5 - P.v.dot(P.up)); G.shake = Math.max(G.shake, 0.25); buzz(40); if (audio.on) audio.whoosh(); } } }
   // the big mushrooms on Mila's planet: bump one and it wobbles and puffs; if a cell was under it, the mushroom shrinks away and there it is
-  if (P.cur === 6) for (const q of SHR) { q.cd -= dt; if (q.gone > 0) { q.gone += dt * 2.4; const k = 1 - sm(0, 1, q.gone); q.m.scale.set(q.s0 * (0.3 + 0.7 * k), q.s0 * k, q.s0 * (0.3 + 0.7 * k)); if (q.gone >= 1) { q.m.visible = false; q.gone = -1; } }
+  if (P.cur === 6) for (const q of SHR) { q.cd -= dt;
+    if (q.rev > 0 && (q.rev -= dt) <= 0) { const c = q.cell, cp = c.m.position; c.hid = false; c.m.visible = true; if (c.post) c.post.visible = true; q.pop = 0.001; pick(T('found')); if (audio.on) audio.chime(4); for (let k = 0; k < 26; k++) pAdd.spawn(cp.x, cp.y, cp.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.7, 0.22, 0.02, 1.4, 5, 6.5, 1, 0, 1.5); }      // the mushroom is gone: now the cell appears
+    if (q.pop > 0) { q.pop = Math.min(1, q.pop + dt * 3.5); const k = sm(0, 1, q.pop); q.cell.m.scale.setScalar(k * (1 + 0.35 * Math.sin(k * Math.PI))); if (q.pop >= 1) q.pop = 0; } if (q.gone > 0) { q.gone += dt * 2.4; const k = 1 - sm(0, 1, q.gone); q.m.scale.set(q.s0 * (0.3 + 0.7 * k), q.s0 * k, q.s0 * (0.3 + 0.7 * k)); if (q.gone >= 1) { q.m.visible = false; q.gone = -1; } }
     if (q.wob > 0) { q.wob = Math.max(0, q.wob - dt * 1.6); q.m.quaternion.copy(q.q0).multiply(tmpQ.setFromAxisAngle(XA, Math.sin(G.t * 19) * 0.22 * q.wob)); }
     if (walk && q.gone === 0 && q.cd <= 0 && q.p.distanceToSquared(P.p) < 1.05) { q.wob = 1; q.cd = 0.9; const c = q.m.position;
       for (let k = 0; k < 16; k++) pAdd.spawn(c.x + q.dir.x, c.y + q.dir.y, c.z + q.dir.z, (Math.random() - 0.5) * 4 + q.dir.x * 2, (Math.random() - 0.5) * 4 + q.dir.y * 2, (Math.random() - 0.5) * 4 + q.dir.z * 2, 0.9, 0.14, 0.03, 3, 1.4, 2.4, 0.9, 0, 1.5);
-      if (q.cell && q.cell.hid) { q.cell.hid = false; q.cell.m.visible = true; if (q.cell.post) q.cell.post.visible = true; q.gone = 0.001; pick(T('found')); if (audio.on) audio.chime(4); } else { pick(T('puff')); if (audio.on) audio.tone(260, 0.18, 'sine', 0.1, 0.5); } } }
+      if (q.cell && q.cell.hid) { q.gone = 0.001; q.rev = 1; if (audio.on) audio.tone(330, 0.5, 'sine', 0.1, 2.2); } else { pick(T('puff')); if (audio.on) audio.tone(260, 0.18, 'sine', 0.1, 0.5); } } }
 }
 function stepExtras(dt, play) {
   stepPlanets(dt, play); rocket.userData.nav.forEach((m, k) => { m.visible = (G.t * 0.9 + k * 0.33) % 1 < 0.55; });
