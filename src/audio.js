@@ -40,6 +40,14 @@ export class AudioSys {
     const g = c.createGain(); this.env(g, t, 0.005, vol, dur); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
   step(wood) { if (wood) { this.burst(380 + Math.random() * 120, 3, 0.09, 0.22); this.tone(120 + Math.random() * 30, 0.07, 'sine', 0.12); } else this.burst(900 + Math.random() * 500, 0.8, 0.06, 0.08, 'bandpass'); }
+  // a paw on the ground: grass, soft cheese, ringing crystal, crunching snow, bare ice, hard slag
+  paw(kind) { const r = Math.random();
+    if (kind === 'cheese') { this.tone(190 + r * 40, 0.08, 'sine', 0.07, 0.55); this.burst(380, 1, 0.05, 0.035, 'lowpass'); }
+    else if (kind === 'crystal') { this.tone(1700 + r * 900, 0.06, 'triangle', 0.03); this.burst(3000, 3, 0.03, 0.03); }
+    else if (kind === 'snow') { this.burst(2400 + r * 600, 0.7, 0.08, 0.075, 'highpass'); this.burst(800, 1, 0.06, 0.06); }
+    else if (kind === 'ice') { this.tone(2300 + r * 500, 0.03, 'sine', 0.028); this.burst(4200, 2, 0.02, 0.03); }
+    else if (kind === 'rock') { this.burst(300 + r * 90, 2, 0.05, 0.11); this.tone(130 + r * 30, 0.04, 'sine', 0.07); }
+    else this.burst(650 + r * 350, 0.8, 0.055, 0.05); }
   jump() { this.burst(600, 1, 0.12, 0.1, 'bandpass', 0, 2); }
   land() { this.burst(220, 1, 0.12, 0.2, 'lowpass'); }
   creak() { const f = 180 + Math.random() * 160; this.tone(f, 0.35 + Math.random() * 0.3, 'sawtooth', 0.045, 0.75 + Math.random() * 0.6); this.burst(f * 4, 6, 0.3, 0.03); }
@@ -95,20 +103,20 @@ export class AudioSys {
   }
   toggleMusic() { this.musicOn = !this.musicOn; return this.musicOn; }
   music(s) {
-    const c = this.ctx, now = c.currentTime, M = AudioSys.M;
-    this.musicG.gain.setTargetAtTime(this.musicOn && !s.lost ? 0.55 * (1 - s.tunnel * 0.35) : 0, now, 0.4);
+    const c = this.ctx, now = c.currentTime, M = AudioSys.M, tr = s.tr || 0, oc = s.oct || 0, dm = s.drums == null ? 1 : s.drums;      // a level may colour the theme: higher or lower (tr, oct), faster or slower (tempo), bare (sparse), a flute for the tune (lead), heavier drums (heavy, drums), quieter (vol)
+    this.musicG.gain.setTargetAtTime(this.musicOn && !s.lost ? 0.55 * (1 - s.tunnel * 0.35) * (s.vol == null ? 1 : s.vol) : 0, now, 0.4);
     this.musicF.frequency.setTargetAtTime(9000 - 8100 * s.tunnel, now, 0.5);          // muffled, echoey in the tunnel
     if (this.nextT < now - 0.5) this.nextT = now + 0.05;                               // tab was asleep: don't burst-play the backlog
-    const stepDur = 60 / (s.win ? 104 : 92 - 12 * s.night) / 2;                        // calmer as night falls, livelier once the puppies are out
+    const stepDur = 60 / (s.win ? 104 : 92 - 12 * s.night) / 2 / (s.tempo || 1);                        // calmer as night falls, livelier once the puppies are out
     while (this.nextT < now + 0.25) {
       const t = this.nextT, st = this.mStep % 8, bar = Math.floor(this.mStep / 8) % 8, pass = Math.floor(this.mStep / 64) % 4, quiet = s.tunnel > 0.5;
-      if (st === 0) { this.mPad(t, M.chords[bar], stepDur * 8, 0.035); this.mBass(t, M.bass[bar], stepDur * 3.5, quiet ? 0.1 : 0.16); }
-      if (st === 4 && !quiet) this.mBass(t, M.bass[bar] + 7, stepDur * 2, 0.09);
+      if (st === 0) { this.mPad(t, tr ? M.chords[bar].map((q) => q + tr) : M.chords[bar], stepDur * 8, 0.035); this.mBass(t, M.bass[bar] + tr, stepDur * 3.5, quiet ? 0.1 : 0.16); }
+      if (st === 4 && !quiet) this.mBass(t, M.bass[bar] + 7 + tr, stepDur * 2, 0.09);
       const n = (pass === 2 ? M.tuneB : M.tuneA)[bar][st];
-      if (n && pass !== 0 || n && bar >= 4) this.mPluck(t, n + (s.win ? 12 : 0) - (quiet ? 12 : 0), quiet ? 0.07 : 0.13);
-      else if (!n || pass === 0) { if (st % 2 === 1) this.mPluck(t, M.chords[bar][(st >> 1) % 3] + 12, 0.045); }   // gentle arpeggio in the gaps / intro
-      if (pass === 3 && st % 2 === 0) this.mPluck(t, M.chords[bar][(st >> 1) % 3], 0.04);                          // lower counter-line on the last pass
-      if (!quiet && s.night < 0.75) { if (st === 0 || st === 3 || st === 6) this.mDrum(t, st === 0 ? 0.16 : 0.09); if (st % 2 === 1) this.mShake(t, 0.035); }
+      if (n && pass !== 0 || n && bar >= 4) { if (s.lead === 'flute') this.mFlute(t, n + tr, stepDur * 1.7, 0.05); else this.mPluck(t, n + tr + oc + (s.win ? 12 : 0) - (quiet ? 12 : 0), quiet ? 0.07 : 0.13); }
+      else if (!n || pass === 0) { if (st % 2 === 1 && !s.sparse) this.mPluck(t, M.chords[bar][(st >> 1) % 3] + 12 + tr, 0.045); }   // gentle arpeggio in the gaps / intro
+      if (pass === 3 && st % 2 === 0 && !s.sparse) this.mPluck(t, M.chords[bar][(st >> 1) % 3] + tr, 0.04);                          // lower counter-line on the last pass
+      if (!quiet && s.night < 0.75 && dm > 0) { if (st === 0 || st === 3 || st === 6) this.mDrum(t, (st === 0 ? 0.16 : 0.09) * dm); if (st % 2 === 1) this.mShake(t, 0.035); if (s.heavy) { if (st === 0 || st === 4) this.mKick(t, 0.2); if (st === 6) this.mTom(t, 104, 0.13); } }
       this.nextT += stepDur; this.mStep++;
     }
   }
