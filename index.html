@@ -117,6 +117,8 @@
   #bBark { right: calc(132px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 62px; height: 62px; font-size: 15px; font-style: italic; }
   #bMusic { right: calc(16px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 21px; }
   body.sled.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
+  body.scent.touch #bMusic { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); right: calc(50px + env(safe-area-inset-right)); }
+  body.scent #bJump.down { background: rgba(90, 170, 255, .45); border-color: #9cd0ff; box-shadow: 0 0 22px rgba(110, 180, 255, .7); }
   body.tilt #joyZone { display: none; }
   body.sled.tilt:not(.cart) #bBark { display: none; }
   body.space.tilt #joyZone { display: block; }
@@ -180,7 +182,7 @@
 <div id="title" class="overlay hidden">
   <h1><small data-t="over"></small>Przygody zaginionej Łatki</h1>
   <p class="story" data-t="story"></p>
-  <div id="levels"><button class="ghost" data-lv="1">1 · Zaginiona świątynia</button><button class="ghost" data-lv="2">2 · Pościg za Milą</button><button class="ghost" data-lv="3">3 · Nocna wyprawa</button><button class="ghost" data-lv="4">4 · Spływ Narwią</button><button class="ghost" data-lv="5">5 · Latawiec Stasia</button><button class="ghost" data-lv="6">6 · Zima nad Narwią</button><button class="ghost" data-lv="7">7 · Kopalnia dziadka Lesława</button><button class="ghost" data-lv="8">8 · Łatka w kosmosie</button></div>
+  <div id="levels"><button class="ghost" data-lv="1">1 · Zaginiona świątynia</button><button class="ghost" data-lv="2">2 · Pościg za Milą</button><button class="ghost" data-lv="3">3 · Nocna wyprawa</button><button class="ghost" data-lv="4">4 · Spływ Narwią</button><button class="ghost" data-lv="5">5 · Latawiec Stasia</button><button class="ghost" data-lv="6">6 · Zima nad Narwią</button><button class="ghost" data-lv="7">7 · Kopalnia dziadka Lesława</button><button class="ghost" data-lv="8">8 · Łatka w kosmosie</button><button class="ghost" data-lv="9">9 · Na tropie Stasia</button></div>
   <div id="quality"><button class="ghost" data-q="regular">Regular Quality</button><button class="ghost" data-q="high">High Quality</button></div>
   <div><button id="start" data-t="start"></button><button id="lang" class="ghost">EN</button></div>
   <div class="keys" data-t="keys"></div>
@@ -218,7 +220,7 @@
     if (!once && window.name.indexOf(KEY + ':') === 0) once = window.name.slice(KEY.length + 1);
     if (window.name.indexOf(KEY + ':') === 0) window.name = '';
     if (once) LEVEL = once; else if (dev && q) LEVEL = q;
-    if (!/^[1-8]$/.test(LEVEL)) LEVEL = '1';
+    if (!/^[1-9]$/.test(LEVEL)) LEVEL = '1';
     if (q && !dev) history.replaceState(null, '', location.pathname);
     // the best result so far on each level, under its name
     window.showRecords = function () {
@@ -241,6 +243,6 @@
     });
   })();
 </script>
-<script type="module">/*entry*/import(LEVEL === '8' ? './src/space.js' : LEVEL === '7' ? './src/mine.js' : LEVEL === '6' ? './src/sled.js' : LEVEL === '5' ? './src/kite.js' : LEVEL === '4' ? './src/raft.js' : LEVEL === '3' ? './src/night.js' : LEVEL === '2' ? './src/run.js' : './src/main.js').catch((e) => { document.getElementById('loading').textContent = 'Błąd: ' + e.message; });</script>
+<script type="module">/*entry*/import(LEVEL === '9' ? './src/scent.js' : LEVEL === '8' ? './src/space.js' : LEVEL === '7' ? './src/mine.js' : LEVEL === '6' ? './src/sled.js' : LEVEL === '5' ? './src/kite.js' : LEVEL === '4' ? './src/raft.js' : LEVEL === '3' ? './src/night.js' : LEVEL === '2' ? './src/run.js' : './src/main.js').catch((e) => { document.getElementById('loading').textContent = 'Błąd: ' + e.message; });</script>
 </body>
 </html>
