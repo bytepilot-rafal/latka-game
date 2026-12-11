@@ -145,7 +145,7 @@ export function buildDog(tex, opt = {}) {
   function animate(dt, s = {}) {
     A.t += dt;
     const sp = s.speed || 0, run = clamp((sp - 3.5) / 4, 0, 1), air = s.grounded === false;
-    const happy = s.happy || 0;
+    const happy = s.happy || 0, dg = s.dig || 0, fly = s.fly || 0;
     A.sit += ((s.sit || 0) - A.sit) * Math.min(1, dt * 6);
     const sit = A.sit;
     A.slide += ((s.slide || 0) - A.slide) * Math.min(1, dt * 16);                 // belly slide (level 2): legs stretched out, chest on the ground
@@ -159,18 +159,19 @@ export function buildDog(tex, opt = {}) {
       if (air) { const up = (s.vy || 0) > 0; h = L.hind ? (up ? 0.75 : 0.2) : (up ? -0.95 : -0.5); k = L.hind ? 0.25 : 0.35; }
       if (sl > 0.01) { h = lerp(h, L.hind ? 1.25 : -1.35, sl); k = lerp(k, 0.1, sl); }
       if (sit > 0.01) { const hs = L.hind ? -0.55 : 1.02, ks = L.hind ? 2.5 : 0; h = lerp(h, hs, sit); k = lerp(k, ks, sit); }
+      if (dg > 0.01 && !L.hind) { const q = A.t * 27 + (i % 2) * Math.PI; h = lerp(h, -0.7 + Math.sin(q) * 0.62, dg); k = lerp(k, 0.55 + Math.cos(q) * 0.5, dg); }   // digging (level 10): the front paws paddle
       L.hip.rotation.x += (h - L.hip.rotation.x) * Math.min(1, dt * 22);
       L.knee.rotation.x += (k - L.knee.rotation.x) * Math.min(1, dt * 22);
     });
-    body.position.y = baseY + Math.abs(Math.sin(A.phase)) * 0.022 * amp - sit * 0.19 - sl * 0.27 + Math.sin(A.t * 2.2) * 0.003;
-    const pitch = -0.7 * sit + (air ? clamp(-(s.vy || 0) * 0.035, -0.3, 0.3) : Math.sin(A.phase * 2) * 0.035 * run);
+    body.position.y = baseY + Math.abs(Math.sin(A.phase)) * 0.022 * amp - sit * 0.19 - sl * 0.27 + Math.sin(A.t * 2.2) * 0.003 + Math.sin(A.t * 27) * 0.012 * dg;
+    const pitch = -0.7 * sit + 0.26 * dg + (air ? clamp(-(s.vy || 0) * 0.035, -0.3, 0.3) : Math.sin(A.phase * 2) * 0.035 * run);
     body.rotation.x += (pitch - body.rotation.x) * Math.min(1, dt * 12);
     const br = 1 + Math.sin(A.t * (sp > 4 ? 9 : 3)) * 0.012; torso.scale.set(br, br, 1);
     // tail
     const wag = Math.sin(A.t * (7 + happy * 9)) * (0.18 + 0.55 * happy);
-    tail.forEach((g, i) => { g.rotation.z = wag * (0.5 + i * 0.25); g.rotation.x = i === 0 ? -1.05 + run * 0.55 - sit * 0.3 : 0.16 - run * 0.1; });
+    tail.forEach((g, i) => { g.rotation.z = wag * (0.5 + i * 0.25); g.rotation.x = i === 0 ? -1.05 + run * 0.55 - sit * 0.3 - fly * 0.62 + dg * 0.5 : 0.16 - run * 0.1 - fly * 0.14 + Math.sin(A.t * 17 - i * 1.2) * 0.2 * fly; });   // fly (level 11): the tail streams out behind and ripples
     // ears
-    const wd = s.wind || 0, fl = Math.max(run, Math.min(1, wd));                  // wind (level 7): the ears stream back and flutter even though she is sitting
+    const wd = Math.max(s.wind || 0, fly * 0.8), fl = Math.max(run, Math.min(1, wd));                  // wind (level 7): the ears stream back and flutter even though she is sitting
     ears.forEach(({ piv, s: sd }) => { piv.rotation.x = -fl * 0.5 - wd * 0.3 - Math.abs(Math.sin(A.phase)) * 0.25 * amp + Math.sin(A.t * 27 + sd * 2) * 0.13 * wd; piv.rotation.z = sd * (fl * 0.55 + (air ? 0.6 : 0) + Math.sin(A.t * 3 + sd) * 0.03 + Math.sin(A.t * 21 + sd) * 0.1 * wd); });
     // head
     A.bark = Math.max(0, A.bark - dt * 4);
