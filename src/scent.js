@@ -90,7 +90,7 @@ composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.7; gl_FragColor = vec4(max(c.rgb * v, 0.0), 1.0); }' }));
 composer.addPass(new OutputPass());
-const draw = () => composer.render();
+const draw = () => { if (reflRT) renderRefl(); composer.render(); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); composer.setPixelRatio(pixelRatio); composer.setSize(w, h); }
 window.addEventListener('resize', resize); resize();
 
@@ -101,6 +101,7 @@ const P = { x: START.x, z: START.z, y: 0, yaw: Math.PI, speed: 0, vx: 0, vz: 0, 
 const input = { x: 0, y: 0, wx: 0, wz: 0 }, keys = {}, touch = { x: 0, y: 0 };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, overcast, clouds, shafts, stas, boar, fox, beam, sausage, mirror;
+let nearTrees = [];
 const STONES = [], uDog = { value: new THREE.Vector3() }, uLit = { value: 1 }, uRip = { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, -99, 0)) };
 let ripI = 0, ripT = 0;
 const ripple = (x, z, a) => { ripI = (ripI + 1) % 14; uRip.value[ripI].set(x, z, G.t, a); };     // a ring of waves spreading over the stream
@@ -282,16 +283,22 @@ function buildWorld() {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
     const t = canvasTex(256, 256, (c, w, h) => { const im = c.createImageData(w, h), d = im.data, q = rng(4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 150 + fbm(x * 0.06, y * 0.06, 4, 9) * 70 + q() * 50, i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } c.putImageData(im, 0, 0); }, 90, 90);
-    const m = new THREE.Mesh(g, patchMat(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, color: new THREE.Color(1.25, 1.25, 1.25) }), RU, { grain: 0.7, cloud: 0.3, cs: 0.006 })); m.receiveShadow = true; scene.add(m); }
+    const m = new THREE.Mesh(g, patchMat(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, color: new THREE.Color(1.25, 1.25, 1.25) }), RU, { grain: 0.7, cloud: 0.3, cs: 0.006 })), tm = m.material, tb = tm.onBeforeCompile; m.receiveShadow = true; scene.add(m);
+    // rain: the ground darkens and takes a sheen, and puddles that mirror the sky gather where the noise says the ground dips
+    tm.onBeforeCompile = (sh) => { tb(sh); sh.uniforms.uWet = uWet; sh.fragmentShader = sh.fragmentShader.replace('uniform float uTime;', 'uniform float uTime; uniform float uWet; float gPud;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ngPud = uWet * smoothstep(0.64 - uWet * 0.08, 0.69 - uWet * 0.07, texture2D(uCloud, vWp.xz * 0.037).r * 0.75 + texture2D(uDetail, vWp.xz * 0.11).g * 0.25); diffuseColor.rgb *= 1.0 - 0.35 * uWet - 0.3 * gPud;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.05, max(gPud, uWet * 0.5));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), gPud));'); };
+    tm.customProgramCacheKey = () => 'scentground'; }
   { const pos = [], idx = [], NZ = 38; let n = 0;                 // fine enough where Łatka can wade to carry waves
     for (let x = -146; x <= 146.01; x += Math.abs(x) < 99 ? 0.3 : 2, n++) { const z = sZ(x); for (let j = 0; j <= NZ; j++) pos.push(x, WATER_Y, z - 5.6 + j / NZ * 11.2); if (n) for (let j = 0; j < NZ; j++) { const a = (n - 1) * (NZ + 1) + j, b = a + NZ + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, waterMat(RU, { color: 0x35594c, flow: 1.3, scale: 2.2, strength: 0.2 })), wm = m.material, base = wm.onBeforeCompile; wm.transparent = true; wm.opacity = 0.82; m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, waterMat(RU, { color: 0x35594c, flow: 1.3, scale: 2.2, strength: 0.2 })), wm = m.material, base = wm.onBeforeCompile; wm.transparent = true; wm.opacity = 0.82; m.receiveShadow = true; scene.add(m); noRefl.push(m);
     // rings of waves (from Łatka wading, from raindrops) lift the surface and tilt its reflections; the stencil marks where water shows, for Łatka's mirror image
     const RIP = 'uniform vec4 uRip[14]; vec3 ripple(vec2 p) { vec3 o = vec3(0.0); for (int i = 0; i < 14; i++) { vec4 r = uRip[i]; float age = uTime - r.z; if (age < 0.0 || age > 3.2) continue; vec2 dv = p - r.xy; float d = length(dv) + 1e-4, w = d - age * 1.6, env = exp(-w * w * 1.6) * r.w * (1.0 - age / 3.2) / (1.0 + d * 0.45), ph = w * 6.5; o.z += sin(ph) * env; o.xy += dv / d * cos(ph) * 6.5 * env; } return o; }';
-    wm.onBeforeCompile = (s) => { base(s); s.uniforms.uRip = uRip;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\n' + RIP).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += ripple(transformed.xz).z * 0.055;');
-      s.fragmentShader = s.fragmentShader.replace('uniform float uTime;', 'uniform float uTime;\n' + RIP).replace('normal = normalize((viewMatrix', 'vec3 rp = ripple(vWp.xz); n2 -= rp.xy * 0.06; diffuseColor.rgb += vec3(0.5, 0.56, 0.56) * max(0.0, rp.z) * 0.45; normal = normalize((viewMatrix'); };
+    wm.onBeforeCompile = (s) => { base(s); s.uniforms.uRip = uRip; s.uniforms.uRefl = uRefl; s.uniforms.uReflM = uReflM; s.uniforms.uReflK = uReflK;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform mat4 uReflM; varying vec4 vRefl;\n' + RIP).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += ripple(transformed.xz).z * 0.055; vRefl = uReflM * vec4(position, 1.0);');
+      s.fragmentShader = s.fragmentShader.replace('uniform float uTime;', 'uniform float uTime; uniform sampler2D uRefl; uniform float uReflK; varying vec4 vRefl; vec2 gN2;\n' + RIP).replace('#include <opaque_fragment>', 'if (uReflK > 0.0) { vec3 rc = texture2D(uRefl, clamp(vRefl.xy / vRefl.w + gN2 * 0.035, 0.003, 0.997)).rgb; float fr = 0.3 + 0.6 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); outgoingLight = mix(outgoingLight, rc, fr * uReflK); }\n#include <opaque_fragment>').replace('normal = normalize((viewMatrix', 'vec3 rp = ripple(vWp.xz); n2 -= rp.xy * 0.06; gN2 = n2; diffuseColor.rgb += vec3(0.5, 0.56, 0.56) * max(0.0, rp.z) * 0.45; normal = normalize((viewMatrix'); };
     wm.customProgramCacheKey = () => 'waterRip'; wm.stencilWrite = true; wm.stencilRef = 1; wm.stencilFunc = THREE.AlwaysStencilFunc; wm.stencilZPass = THREE.ReplaceStencilOp; }
   // ---- the yard Łatka sets out from: the house, a fence with an open gate, her kennel
   const yh = 1.6, solid = (x, z, w, d) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
@@ -311,7 +318,7 @@ function buildWorld() {
     if (q > (far ? 0.6 : F > 0.5 ? 0.42 : grove ? 0.3 : 0.012) || Math.abs(z - sZ(x)) < 6.5 || Math.hypot(x, z - 84) < 21 || !clear(x, z) || z > 108) continue;
     (far ? TREES : NEAR).push([x, H(x, z), z, F > 0.5 || far ? (kind < 0.45 ? 1 : kind < 0.8 ? 2 : 0) : grove && kind < 0.85 ? 3 : 0, sc]); if (!far) circles.push({ x, z, r: 0.42 * sc });
   }
-  plantTrees(scene, TREES, extend(patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), 'scentfar'), rng(77), 1); plantForest(NEAR);
+  plantTrees(scene, TREES, extend(patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), 'scentfar'), rng(77), 1); plantForest(NEAR); nearTrees = NEAR;
   // ---- undergrowth, rocks, toadstools and fallen logs in the forest; flowers and bushes on the meadow
   for (let i = 0; i < 900; i++) {
     const x = -95 + R() * 190, z = -100 + R() * 168, F = forest(x, z), y = H(x, z), d = Math.abs(z - sZ(x)), q = R(); if (d < 4.5 || Math.hypot(x, z - 84) < 16) continue;
@@ -357,9 +364,9 @@ function buildGrass() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
   const mat = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), RU, { cloud: 0.3, cs: 0.006 }), base = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh) => { base(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += aTip * 0.09 * vec2(sin(uTime * 1.9 + position.x * 0.7 + position.z * 0.5), cos(uTime * 1.4 + position.z * 0.6 - position.x * 0.3));'); };
+  mat.onBeforeCompile = (sh) => { base(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime; uniform vec4 uBend[4];').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += aTip * 0.09 * vec2(sin(uTime * 1.9 + position.x * 0.7 + position.z * 0.5), cos(uTime * 1.4 + position.z * 0.6 - position.x * 0.3));\nfor (int i = 0; i < 4; i++) { vec2 dv = position.xz - uBend[i].xy; float l = length(dv), f = aTip * uBend[i].w * (1.0 - smoothstep(0.0, uBend[i].z, l)); transformed.xz += dv / max(l, 0.05) * f * 0.2; transformed.y -= f * 0.15; }'); sh.uniforms.uBend = benders; };
   mat.customProgramCacheKey = () => 'meadowblades';
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); noRefl.push(m);
 }
 // ------------------------------------------------------------------ the boy and the animals
 // Their bodies are smooth shapes lofted through elliptical rings [z, y, rx, ry] and painted per vertex (a pale belly, a
@@ -459,6 +466,112 @@ function buildMirror() {
   grp.userData.sync = () => { for (const [m, src] of list) { m.matrix.multiplyMatrices(R, src.matrixWorld); m.matrixWorldNeedsUpdate = true; m.visible = src.visible; } }; return grp;
 }
 
+// ------------------------------------------------------------------ small life, wet things, soft shadows
+// Everything here is cheap: leaves and butterflies move entirely in their vertex shaders, paw prints and shadows are
+// flat decals, birds and frogs are a handful of meshes that only wake when Łatka comes near.
+const benders = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uWet = { value: 0 }, noRefl = [];   // who treads the grass down (x, z, radius, strength); how wet the ground is
+const UP = new THREE.Vector3(0, 1, 0), slopeN = new THREE.Vector3();
+const slope = (x, z) => slopeN.set(H(x - 0.4, z) - H(x + 0.4, z), 0.8, H(x, z - 0.4) - H(x, z + 0.4)).normalize();
+const FOGV = 'uniform float uFogDensity; varying float vFog;', FOGF = 'uniform vec3 uFogColor; varying float vFog;', FOGC = '{ float fd = -mv.z; vFog = 1.0 - exp(-uFogDensity * uFogDensity * fd * fd); }';
+let paws, pawI = 0, pawAcc = 0, pawSide = 1, blobs, birds = [], roosts = [], frogs = [], croakT = 4, shakeT = 0, dryT = 0, dogMats = [];
+function buildLife(NEAR) {
+  // ---- soft dark patches that sit things on the ground: one under every tree near the paths, one under each animal and the boy
+  const soft = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); });
+  const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bm = (o) => new THREE.MeshBasicMaterial({ map: soft, color: 0, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  { const im = new THREE.InstancedMesh(disc, bm(0.5), NEAR.length), d = new THREE.Object3D(); NEAR.forEach(([x, y, z, , s], i) => { d.position.set(x, H(x, z) + 0.04, z); d.quaternion.setFromUnitVectors(UP, slope(x, z)); d.scale.setScalar(3.4 * s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }); im.renderOrder = -2; im.frustumCulled = false; scene.add(im); noRefl.push(im); }
+  blobs = [0.95, 1.9, 1.0, 0.6, 0.9].map((r) => { const m = new THREE.Mesh(disc, bm(0.42)); m.scale.setScalar(r); m.renderOrder = -1; scene.add(m); noRefl.push(m); return m; });
+  // ---- Łatka's paw prints in mud and forest litter (and wet ones anywhere after a wade): a ring of 96 that fade out
+  { const N = 96, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(N * 4).fill(-99), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = N;
+    const map = canvasTex(64, 64, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(32, 42, 13, 11, 0, 0, 6.3); c.fill(); for (const [x, y, r] of [[14, 24, 6], [25, 13, 6.5], [39, 13, 6.5], [50, 24, 6]]) { c.beginPath(); c.ellipse(x, y, r * 0.85, r * 1.15, (x - 32) * 0.02, 0, 6.3); c.fill(); } });
+    paws = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uMap: { value: map }, uTime: RU.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -20,
+      vertexShader: 'attribute vec4 iA, iB; uniform float uTime; varying vec2 vUv; varying float vA; void main(){ vUv = uv; float c = cos(iA.w), s = sin(iA.w); vec2 q = position.xz * 0.13, o = vec2(q.x * c + q.y * s, -q.x * s + q.y * c); float age = uTime - iB.z; vA = (1.0 - smoothstep(9.0, 16.0, age)) * step(0.0, age) * iB.w; gl_Position = projectionMatrix * viewMatrix * vec4(iA.x + o.x, iA.y + o.x * iB.x + o.y * iB.y + 0.035, iA.z + o.y, 1.0); }',
+      fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying float vA; void main(){ float a = texture2D(uMap, vUv).a * vA; if (a < 0.02) discard; gl_FragColor = vec4(0.045, 0.032, 0.02, a); }' }));
+    paws.frustumCulled = false; paws.renderOrder = 1; scene.add(paws); noRefl.push(paws); }
+  // ---- leaves drifting down in the forest and butterflies over the meadow: all of the motion is in the vertex shader
+  const R = rng(91), fu = { uTime: RU.uTime, uDim: uLit, uFogDensity: fogUniforms.uFogDensity, uFogColor: fogUniforms.uFogColor };
+  { const N = 300, g = new THREE.InstancedBufferGeometry(), ip = [], ic = []; g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (let i = 0; i < N; i++) { let x, z; do { x = -92 + R() * 184; z = -98 + R() * 104; } while (forest(x, z) < 0.9); ip.push(x, H(x, z), z, R() * 50); const k = R(); ic.push(0.55 + k * 0.3, 0.3 + (1 - k) * 0.3 * R() + 0.08, 0.05); }
+    g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(ip), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(ic), 3)); g.instanceCount = N;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: fu, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+      vertexShader: `attribute vec4 iP; attribute vec3 iC; uniform float uTime; ${FOGV} varying vec2 vUv; varying vec4 vC;
+        void main(){ float t = uTime * 0.09 + iP.w, k = fract(t), n = floor(t), ph = iP.w * 7.0; vec2 off = (fract(sin(vec2(n * 12.9898 + iP.w, n * 78.233 + iP.w * 3.1)) * 43758.5453) - 0.5) * 14.0; float a = k * 34.0 + ph;
+          vec3 p = vec3(iP.x + off.x + sin(k * 13.0 + ph) * 0.7, iP.y + 0.05 + 10.0 * (1.0 - k), iP.z + off.y + cos(k * 10.0 + ph) * 0.7) + (position.x * vec3(cos(a), sin(a) * 0.6, sin(a)) + position.y * vec3(-sin(a) * 0.5, cos(a * 0.7), cos(a) * 0.5)) * 0.17;
+          vUv = position.xy; vC = vec4(iC * (0.75 + 0.35 * sin(a * 0.6)), smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.93, 1.0, k))); vec4 mv = viewMatrix * vec4(p, 1.0); ${FOGC} gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `${FOGF} uniform float uDim; varying vec2 vUv; varying vec4 vC; void main(){ if (length(vUv * vec2(1.0, 1.7)) > 0.5) discard; gl_FragColor = vec4(mix(vC.rgb * (0.5 + 0.5 * uDim), uFogColor, vFog), vC.a); }` }));
+    m.frustumCulled = false; m.renderOrder = 8; scene.add(m); noRefl.push(m); }
+  { const N = 54, g = new THREE.InstancedBufferGeometry(), ip = [], ic = [], cols = [[1, 0.95, 0.8], [1, 0.8, 0.15], [0.95, 0.45, 0.1], [0.4, 0.6, 1], [1, 1, 1]];
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.5, -1, 0, 0.15, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.15], 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 1));
+    for (let i = 0; i < N; i++) { let x, z; do { x = -85 + R() * 170; z = 16 + R() * 60; } while (forest(x, z) > 0.2 || Math.abs(z - sZ(x)) < 4 || Math.hypot(x, z - 84) < 16); ip.push(x, H(x, z) + 0.45 + R() * 0.6, z, R() * 60); ic.push(...cols[(R() * cols.length) | 0]); }
+    g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(ip), 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(ic), 3)); g.instanceCount = N;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: fu, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 iP; attribute vec3 iC; attribute float aW; uniform float uTime; ${FOGV} varying vec3 vC;
+        vec3 path(float t, float ph){ return vec3(sin(t * 0.5 + ph) * 2.6 + sin(t * 1.3 + ph * 2.0) * 0.8, sin(t * 1.7 + ph) * 0.3 + sin(t * 3.1 + ph) * 0.12, cos(t * 0.4 + ph * 1.3) * 2.6 + cos(t * 1.1 + ph) * 0.8); }
+        void main(){ float ph = iP.w; vec3 c = path(uTime, ph), d = path(uTime + 0.08, ph) - c; vec2 f = normalize(d.xz + 1e-5), r = vec2(f.y, -f.x); float fl = sin(uTime * 21.0 + ph * 9.0) * 0.95 + 0.25;
+          vec3 l = vec3(position.x * cos(fl), abs(position.x) * sin(fl), position.z) * 0.15; vec3 p = iP.xyz + c + vec3(r.x * l.x + f.x * l.z, l.y, r.y * l.x + f.y * l.z);
+          vC = iC * (0.55 + 0.45 * aW); vec4 mv = viewMatrix * vec4(p, 1.0); ${FOGC} gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `${FOGF} uniform float uDim; varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC * (0.35 + 0.5 * uDim), uFogColor, vFog), 1.0); }` }));
+    m.frustumCulled = false; scene.add(m); noRefl.push(m); }
+  // ---- birds that burst out of a tree when Łatka passes under it
+  { const bc = hexC(0x2b2622), wg = () => prim(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.1, 0, 0, -0.08, 0.3, 0, -0.03], 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)).setAttribute('uv', new THREE.Float32BufferAttribute(6, 2)), mulC(bc, 1.5));
+    const wm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), body = mergeGeometries([ball(0.05, 0.8, 0.8, 2.2, 0, 0, 0, bc, 8, 6), ball(0.035, 1, 1, 1, 0, 0.03, 0.1, mulC(bc, 0.8), 6, 5)]), wing = wg();
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(body, clothMat), l = new THREE.Mesh(wing, wm), r = new THREE.Mesh(wing, wm); r.scale.x = -1; m.add(l, r); m.visible = false; scene.add(m); birds.push({ m, l, r, t: 0, vx: 0, vy: 0, vz: 0 }); }
+    const pts = ROUTE.flat(2).filter((q) => forest(q[0], q[1]) > 0.9); let n = 0;
+    for (const t of NEAR) { if (forest(t[0], t[2]) < 0.9 || !pts.some((q) => Math.hypot(q[0] - t[0], q[1] - t[2]) < 7)) continue; if (n++ % 4 === 0 && roosts.length < 14) roosts.push({ x: t[0], y: t[1] + 6.5 * t[4], z: t[2], used: false }); } }
+  // ---- frogs sunning themselves on the banks: they leap into the stream when Łatka comes close
+  { const gr = hexC(0x4f7d2a), geo = mergeGeometries([ball(0.06, 1, 0.62, 1.25, 0, 0.045, 0, (x, y) => mixC(hexC(0xc9c78a), gr, sm(0.02, 0.06, y)), 10, 7), ball(0.02, 1, 1, 1, -0.028, 0.085, 0.045, mulC(gr, 0.5), 6, 5), ball(0.02, 1, 1, 1, 0.028, 0.085, 0.045, mulC(gr, 0.5), 6, 5), ball(0.035, 0.7, 0.6, 1.5, -0.06, 0.025, -0.03, mulC(gr, 0.8), 6, 5), ball(0.035, 0.7, 0.6, 1.5, 0.06, 0.025, -0.03, mulC(gr, 0.8), 6, 5)]);
+    for (let i = 0; i < 12; i++) { const x = -52 + i * 7.3 + R() * 3, side = i % 2 ? 1 : -1, c = sZ(x); let d = 3; while (d < 7 && H(x, c + side * d) < WATER_Y + 0.07) d += 0.15; const z = c + side * d;
+      const m = new THREE.Mesh(geo, clothMat); m.castShadow = true; m.scale.setScalar(1.25); scene.add(m); frogs.push({ m, hx: x, hz: z, x, z, side, state: 'sit', t: 0, yaw: side > 0 ? Math.PI : 0 }); } }
+  // ---- Łatka's own materials, to darken while her coat is wet
+  dog.root.traverse((o) => { const m = o.material; if (m && m.color && !m.isMeshBasicMaterial && !dogMats.some((q) => q.m === m)) dogMats.push({ m, c: m.color.clone() }); });
+}
+function resetLife() { for (const r of roosts) r.used = false; for (const q of birds) { q.t = 0; q.m.visible = false; } for (const f of frogs) { f.state = 'sit'; f.x = f.hx; f.z = f.hz; f.m.visible = true; } const b = paws.geometry.attributes.iB; b.array.fill(-99); b.needsUpdate = true; G.wetness = 0; shakeT = 0; dryT = 0; uWet.value = 0; }
+const lay = (m, x, y, z) => { m.position.set(x, y + 0.03, z); m.quaternion.setFromUnitVectors(UP, slope(x, z)); };
+function stepLife(dt, play, wet, rain) {
+  // ---- the wet coat: dark while wet, dripping, and a good shake on the bank
+  const was = G.wetness; if (wet) { G.wetness = 1; dryT = 0.45; } else { G.wetness = Math.max(rain * 0.7, G.wetness - dt / 14); if (dryT > 0 && was > 0.6) { dryT -= dt; if (dryT <= 0 && play) { shakeT = 0.9; if (audio.on) audio.burst(900, 0.6, 0.5, 0.12, 'bandpass', 0, 1.6); } } }
+  if (shakeT > 0) { shakeT -= dt; G.wetness = Math.max(rain * 0.7, G.wetness - dt * 0.5); dog.root.rotation.z = Math.sin(G.t * 46) * 0.2 * Math.min(1, shakeT * 4);
+    for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 2.5; pAlpha.spawn(P.x + Math.cos(a) * 0.2, P.y + 0.4 + Math.random() * 0.25, P.z + Math.sin(a) * 0.2, Math.cos(a) * v, 0.8 + Math.random() * 1.6, Math.sin(a) * v, 0.55, 0.05, 0.03, 0.82, 0.9, 0.97, 0.8, 9, 0.3); } }
+  else if (!wet && G.wetness > 0.2 && Math.random() < dt * 16 * G.wetness) pAlpha.spawn(P.x + (Math.random() - 0.5) * 0.3, P.y + 0.3, P.z + (Math.random() - 0.5) * 0.3, 0, -0.3, 0, 0.45, 0.045, 0.03, 0.8, 0.88, 0.96, 0.7, 9, 0);
+  if (Math.abs(G.wetness - was) > 1e-4 || G.wetness !== G.wetShown) { G.wetShown = G.wetness; const k = 1 - 0.42 * G.wetness; for (const q of dogMats) q.m.color.copy(q.c).multiplyScalar(k); }
+  // ---- paw prints
+  if (!wet && P.speed > 0.5) { pawAcc += P.speed * dt; if (pawAcc > 0.3) { pawAcc = 0; pawSide = -pawSide; const d = Math.abs(P.z - sZ(P.x)), k = Math.max(sm(7, 4.2, d) * 0.6, forest(P.x, P.z) * 0.34, G.wetness * 0.55);
+      if (k > 0.1) { const x = P.x + Math.cos(P.yaw) * 0.075 * pawSide, z = P.z - Math.sin(P.yaw) * 0.075 * pawSide, y = ground(x, z), on = y > H(x, z) + 0.01, a = paws.geometry.attributes.iA, b = paws.geometry.attributes.iB; pawI = (pawI + 1) % 96;
+        a.setXYZW(pawI, x, y, z, P.yaw); b.setXYZW(pawI, on ? 0 : (H(x + 0.2, z) - H(x - 0.2, z)) * 2.5, on ? 0 : (H(x, z + 0.2) - H(x, z - 0.2)) * 2.5, G.t, k); a.needsUpdate = true; b.needsUpdate = true; } } }
+  // ---- who bends the grass; the dark patches under everyone
+  benders.value[0].set(P.x, P.z, 0.75, wet ? 0 : 1); benders.value[1].set(Bo.x, Bo.z, 1.2, 1); benders.value[2].set(Fx.x, Fx.z, 0.7, Fx.state === 'in' || Fx.y > 0.3 ? 0 : 1); benders.value[3].set(Mi.x, Mi.z, 0.5, 1);
+  blobs[0].visible = !wet && ground(P.x, P.z) < H(P.x, P.z) + 0.01 && !(G.mode === 'win' && G.hop > 0.25); if (blobs[0].visible) lay(blobs[0], P.x, P.y, P.z);
+  lay(blobs[1], Bo.x, H(Bo.x, Bo.z), Bo.z); blobs[2].visible = fox.visible; if (fox.visible) { lay(blobs[2], Fx.x, H(Fx.x, Fx.z), Fx.z); blobs[2].scale.setScalar(1 / (1 + Fx.y)); }
+  blobs[3].visible = Mi.state !== 'wait' && H(Mi.x, Mi.z) > WATER_Y; if (blobs[3].visible) lay(blobs[3], Mi.x, H(Mi.x, Mi.z), Mi.z); lay(blobs[4], STAS.x, H(STAS.x, STAS.z), STAS.z);
+  // ---- birds
+  if (play) for (const r of roosts) if (!r.used && Math.hypot(r.x - P.x, r.z - P.z) < 7.5) { r.used = true; let n = 3 + ((Math.random() * 3) | 0); const ax = r.x - P.x, az = r.z - P.z, al = Math.hypot(ax, az) || 1;
+    for (const q of birds) { if (q.t > 0 || !n) continue; n--; q.t = 4.5; q.m.visible = true; q.m.position.set(r.x + (Math.random() - 0.5) * 2.5, r.y + (Math.random() - 0.5) * 2, r.z + (Math.random() - 0.5) * 2.5); const a = Math.atan2(ax, az) + (Math.random() - 0.5) * 1.6, v = 6 + Math.random() * 3; q.vx = Math.sin(a) * v; q.vz = Math.cos(a) * v; q.vy = 2.2 + Math.random() * 1.8; q.ph = Math.random() * 6; }
+    if (audio.on) for (let i = 0; i < 6; i++) audio.burst(1500 + Math.random() * 900, 1.5, 0.05, 0.05, 'bandpass', i * 0.07 + Math.random() * 0.03); }
+  for (const q of birds) if (q.t > 0) { q.t -= dt; const m = q.m; m.position.x += q.vx * dt; m.position.y += q.vy * dt; m.position.z += q.vz * dt; m.rotation.y = Math.atan2(q.vx, q.vz); const f = Math.sin(G.t * 26 + q.ph) * 0.9; q.l.rotation.z = f; q.r.rotation.z = -f; if (q.t <= 0) m.visible = false; }
+  // ---- frogs
+  croakT -= dt; let nearFrog = false;
+  for (const f of frogs) { const d = Math.hypot(f.x - P.x, f.z - P.z); let y = H(f.x, f.z);
+    if (f.state === 'sit') { if (d < 14) nearFrog = true; if (play && d < 3.2) { f.state = 'jump'; f.t = 0; if (audio.on) audio.tone(300, 0.08, 'square', 0.05, 1.6); } }
+    else if (f.state === 'jump') { f.t += dt / 0.55; f.z = f.hz - f.side * 2.4 * f.t; y = lerp(H(f.hx, f.hz), WATER_Y, f.t) + Math.sin(f.t * Math.PI) * 0.6; if (f.t >= 1) { f.state = 'gone'; f.t = 25; f.m.visible = false; ripple(f.x, f.z, 1.3); for (let i = 0; i < 6; i++) pAlpha.spawn(f.x, WATER_Y + 0.05, f.z, (Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 1.2, (Math.random() - 0.5) * 1.6, 0.45, 0.05, 0.12, 0.8, 0.9, 0.97, 0.7, 9, 0.4); if (audio.on && d < 20) audio.splash(0.1); } }
+    else { f.t -= dt; if (f.t <= 0 && d > 12) { f.state = 'sit'; f.x = f.hx; f.z = f.hz; f.m.visible = true; } }
+    if (f.m.visible) { f.m.position.set(f.x, y - 0.01, f.z); f.m.rotation.set(f.state === 'jump' ? -0.6 * Math.cos(f.t * Math.PI) : 0, f.yaw, 0); f.m.scale.y = 1.25 * (f.state === 'sit' ? 1 + Math.sin(G.t * 3 + f.hx) * 0.06 : 1); } }
+  if (croakT <= 0) { croakT = 4 + Math.random() * 6; if (nearFrog && audio.on && rain < 0.3) { audio.tone(170, 0.16, 'sawtooth', 0.035, 1.25); audio.tone(170, 0.2, 'sawtooth', 0.035, 1.3, 0.24); } }
+  // ---- the rain wets the ground: a sheen, puddles in the hollows, drops splashing
+  uWet.value = sm(TIME - 70, TIME - 20, G.time) * (G.mode === 'title' ? 0 : 1);
+  if (rain > 0) { let n = rain * 110 * dt; while (n > Math.random()) { n--; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 13, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; pAlpha.spawn(x, Math.max(H(x, z), WATER_Y) + 0.04, z, 0, 0.5, 0, 0.22, 0.04, 0.2, 0.85, 0.9, 0.98, 0.5, 3, 0); } }
+}
+// ---- trees, banks and sky mirrored in the stream (high quality only): the scene drawn once more, small, from under the water
+const uRefl = { value: null }, uReflM = { value: new THREE.Matrix4() }, uReflK = { value: 0 }, reflClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y + 0.03)], noClip = [];
+let reflRT = null, reflCam = null;
+function renderRefl() {
+  const on = G.mode !== 'load' && Math.abs(camera.position.z - sZ(camera.position.x)) < 45 && camera.position.y > WATER_Y + 0.3; uReflK.value = on ? 1 : 0; mirror.userData.off = on; if (!on) return;
+  camera.updateMatrixWorld(); camera.getWorldDirection(tmpV); reflCam.position.set(camera.position.x, 2 * WATER_Y - camera.position.y, camera.position.z); reflCam.up.set(0, 1, 0);
+  reflCam.lookAt(reflCam.position.x + tmpV.x, reflCam.position.y - tmpV.y, reflCam.position.z + tmpV.z); reflCam.projectionMatrix.copy(camera.projectionMatrix); reflCam.updateMatrixWorld(); reflCam.matrixWorldInverse.copy(reflCam.matrixWorld).invert();
+  uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
+  const vis = noRefl.map((o) => o.visible); for (const o of noRefl) o.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = reflClip;
+  renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam); renderer.setRenderTarget(null); renderer.clippingPlanes = noClip; renderer.shadowMap.autoUpdate = au; noRefl.forEach((o, i) => { o.visible = vis[i]; });
+}
+
 // ------------------------------------------------------------------ small helpers, HUD
 let hintT = 0, pickT = 0;
 function hint(key, once = true) { if (once) { if (G.hints.has(key)) return; G.hints.add(key); } $('hint').textContent = T(key); $('hint').style.opacity = 1; hintT = 6.5; }
@@ -525,7 +638,7 @@ function reset() {
   Object.assign(P, { x: START.x, z: START.z, yaw: Math.PI, speed: 0 }); P.y = H(P.x, P.z);
   for (const it of ITEMS) { it.found = false; it.m.position.y = it.y; }
   Object.assign(Mi, { x: STUMP.x, z: STUMP.z, state: 'wait', aim: null, sp: 0 }); Object.assign(Bo, { x: WALLOW.x, z: WALLOW.z, yaw: 1, state: 'idle', t: 0, cd: 0 }); Object.assign(Fx, { x: PROWL[0][0], z: PROWL[0][1], y: 0, yaw: -1.2, state: 'prowl', t: 0, n: 0, wp: 1, cd: 0 }); P.vx = P.vz = 0; P.wet = false; for (const r of uRip.value) r.z = -99;
-  fox.visible = true; sausage.visible = true; beam.visible = false; $('bJump').classList.remove('down'); camera.position.set(P.x + 2.2, P.y + 1.3, P.z - 5.2);
+  resetLife(); fox.visible = true; sausage.visible = true; beam.visible = false; $('bJump').classList.remove('down'); camera.position.set(P.x + 2.2, P.y + 1.3, P.z - 5.2);
 }
 const HUD = ['nTop', 'nAlert', 'sun'];
 function startGame() {
@@ -569,7 +682,8 @@ function step(dt) {
   if (win) { P.yaw += angDiff(Math.atan2(STAS.x - P.x, STAS.z - P.z), P.yaw) * Math.min(1, dt * 5); G.hopV -= 16 * dt; G.hop = Math.max(0, G.hop + G.hopV * dt); G.party -= dt; if (G.endT < 5 && G.party <= 0) { G.party = 0.8; G.hopV = 4.2; G.hop = 0.01; audio.bark(0.95 + Math.random() * 0.2); dog.bark(); burst(P.x + (Math.random() - 0.5) * 5, P.y + 2.4 + Math.random(), P.z + (Math.random() - 0.5) * 5, [[5, 3.5, 1], [1.2, 3, 5], [5, 1.2, 1.6]][(Math.random() * 3) | 0], 40); } }
   dog.root.position.set(P.x, P.y + (win ? G.hop : 0), P.z); dog.root.rotation.y = P.yaw; dog.root.rotation.z = G.stun > 0 ? Math.sin(G.t * 40) * 0.12 : 0;
   dog.animate(dt, { speed: P.speed, grounded: !(win && G.hop > 0), vy: G.hopV, sit: G.mode === 'title' ? 1 : 0, happy: win ? 1 : 0.25, pant: !play, lookX: G.sniff * (0.55 + Math.sin(G.t * 11) * 0.06) });
-  mirror.visible = Math.abs(P.z - sZ(P.x)) < 9; if (mirror.visible) { dog.root.updateMatrixWorld(true); mirror.userData.sync(); }
+  stepLife(dt, play, wet, sm(TIME - 70, TIME, G.time) * (G.mode === 'title' ? 0 : 1));
+  mirror.visible = !mirror.userData.off && Math.abs(P.z - sZ(P.x)) < 9; if (mirror.visible) { dog.root.updateMatrixWorld(true); mirror.userData.sync(); }
 
   // ---- the nose: which smells are near, how strong Staś's is, and the haze itself
   nearT -= dt; if (nearT <= 0) { nearT = 0.2; near.length = 0; const cx = Math.floor((P.x + 160) / 8), cz = Math.floor((P.z + 160) / 8); for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const l = grid.get((cx + i) * 64 + cz + j); if (l) for (const s of l) near.push(s); } }
@@ -712,10 +826,11 @@ async function boot() {
   dog = buildDog(tex, {}); scene.add(dog.root); if (HQ) addFur(dog.root, DOG_FUR);
   cat = buildCat({ scale: 1.2 }); scene.add(cat.root); if (HQ) addFur(cat.root, CAT_FUR);
   stas = buildStas(); stas.position.set(STAS.x, H(STAS.x, STAS.z), STAS.z); scene.add(stas);
-  boar = buildBoar(); scene.add(boar); fox = buildFox(); scene.add(fox); mirror = buildMirror(); scene.add(mirror);
+  boar = buildBoar(); scene.add(boar); fox = buildFox(); scene.add(fox); mirror = buildMirror(); scene.add(mirror); noRefl.push(mirror); buildLife(nearTrees);
+  if (HQ && !isTouch) { reflRT = new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType }); uRefl.value = reflRT.texture; reflCam = camera.clone(); }
   beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 26, 16, 1, true).translate(0, 13, 0), beamMaterial(0xb060ff, 2.6, RU.uTime)); beam.visible = false; beam.renderOrder = 9; scene.add(beam);
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 6; scene.add(m); rings.push({ m, t: 0 }); }
-  pAdd = new Particles(2600, true); pAlpha = new Particles(1400, false); scene.add(pAdd.mesh, pAlpha.mesh);
+  pAdd = new Particles(2600, true); pAlpha = new Particles(1800, false); scene.add(pAdd.mesh, pAlpha.mesh); noRefl.push(pAdd.mesh, pAlpha.mesh, shafts);
   reset(); G.mode = 'title'; applyLang();
   $('start').addEventListener('click', startGame);
   $('lang').addEventListener('click', () => { lang = lang === 'pl' ? 'en' : 'pl'; applyLang(); });
