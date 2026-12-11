@@ -72,7 +72,7 @@ const bonesAt = [];
 
 // ------------------------------------------------------------------ state
 const G = { t: 0, time: 0, bones: 0, falls: 0, endT: 0, zone: -1, combo: 0, best: 0 };
-const P = { x: 0, y: 1, vx: 0, vy: 0, on: 0, pad: -1, rope: -1, L: 0, face: 1, cp: 0, stun: 0, sink: 0, ropeK: 0, air: 0, last: -1, lastT: 0, hung: 0 };
+const P = { x: 0, y: 1, vx: 0, vy: 0, on: 0, pad: -1, rope: -1, L: 0, face: 1, cp: 0, stun: 0, sink: 0, ropeK: 0, air: 0, last: -1, lastT: 0, hung: 0, want: 0 };
 const anch = ANCH.map(([x, y, k], i) => ({ x, y, x0: x, len: VTOP - y, dry: k === 1, vine: k === 2, ph: i * 1.7, t: 0, dead: 0, g: null })), pads = PADS.map((x) => ({ x, s: 0, m: null })), shrooms = SHROOM.map(([x, y]) => ({ x, y: y + 0.75, k: 0, m: null })), bones = bonesAt.map(([x, y]) => ({ x, y, got: false }));
 let RU, tex, dog, outer, inner, blob, leash, ring, boneMesh, pFx, pGlow, stas, sun, hemi, lamps = [], rings = [], target = -1;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), look = new THREE.Vector3(), SUN = new THREE.Vector3(-0.35, 0.62, 0.45).normalize();
@@ -85,7 +85,7 @@ const dryCol = (x, y, z) => mulC(dry, 0.75 + 0.4 * fbm(x * 4 + z * 3, y * 4, 2, 
 function buildWorld() {
   const R = rng(11), woodM = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), RU, { grain: 0.7, gs: 2 });
   // water
-  const wm = waterMat(RU, { color: 0x3a4a20, flow: 0.25, scale: 1.4, strength: 0.16 }); wm.roughness = 0.14; wm.metalness = 0.1; wm.envMapIntensity = 0.3;
+  const wm = waterMat(RU, { color: 0x34481c, flow: 0.25, scale: 1.4, strength: 0.16 }); wm.roughness = 0.14; wm.metalness = 0.1; wm.envMapIntensity = 0.18;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 160).rotateX(-Math.PI / 2), wm); water.position.set(170, WATER, -50); water.receiveShadow = true; scene.add(water);
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(620, 160).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1408 })); bed.position.set(170, -1.2, -50); scene.add(bed);
   // islands: a flat-topped mound with a grassy cap and muddy sides
@@ -183,11 +183,11 @@ function best() {                                               // the branch th
   anch.forEach((a, i) => { if (a.dead > 0) return; const dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy); if (d > REACH || dy < 1.4) return; const s = d + (dx * dir < -1.2 ? 8 : 0) - (dx * dir > 0 ? 1.5 : 0) + (i === P.last && G.t - P.lastT < 0.5 ? 6 : 0); if (s < bs) { bs = s; bi = i; } });
   return bi;
 }
-function press() {
+function press(buffered = false) {
   if (sh.mode !== 'play' || P.stun > 0 || P.sink > 0) return;
   if (P.on >= 0 || P.pad >= 0 || P.air < 0.09) { P.vy = JUMP; P.on = -1; P.pad = -1; P.air = 1; if (audio.on) audio.jump(); hint('h_swing'); return; }
-  const i = best(); if (i < 0) { hint('h_miss'); if (audio.on) audio.tone(180, 0.08, 'square', 0.05); return; }
-  const a = anch[i]; P.rope = i; P.L = clamp(Math.hypot(a.x - P.x, a.y - P.y), 2.4, REACH); P.ropeK = 0; P.hung = 0; G.combo++; G.best = Math.max(G.best, G.combo); if (G.combo >= 2) pick(T('combo', G.combo), 1.2); if (audio.on) { audio.whoosh(); audio.tone(660 * Math.pow(1.06, Math.min(12, G.combo)), 0.07, 'triangle', 0.09, 1.4, 0.07); } buzz(15); if (a.dry) hint('h_dry'); else if (i >= 1) hint('h_reel');
+  const i = best(); if (i < 0) { if (!buffered) { P.want = 0.45; } return; }
+  P.want = 0; const a = anch[i]; P.rope = i; P.L = clamp(Math.hypot(a.x - P.x, a.y - P.y), 2.4, REACH); P.ropeK = 0; P.hung = 0; G.combo++; G.best = Math.max(G.best, G.combo); if (G.combo >= 2) pick(T('combo', G.combo), 1.2); if (audio.on) { audio.whoosh(); audio.tone(660 * Math.pow(1.06, Math.min(12, G.combo)), 0.07, 'triangle', 0.09, 1.4, 0.07); } buzz(15); if (a.dry) hint('h_dry'); else if (i >= 1) hint('h_reel');
 }
 function release(boost = true) {
   if (P.rope < 0) return; P.last = P.rope; P.lastT = G.t; P.rope = -1; if (boost && P.vy > 0) { P.vx *= 1.12; P.vy = P.vy * 1.12 + 1.2; } if (boost) hint('h_chain'); if (audio.on) audio.whoosh();
@@ -205,7 +205,7 @@ function physics(dt, ix, iy) {
     if (P.on >= 0) for (const m of shrooms) if (Math.abs(P.x - m.x) < 0.7 && Math.abs(m.y - 0.75 - P.y) < 0.2) { P.on = -1; P.air = 1; bounce(m); }
     return;
   }
-  P.air += dt; P.vy -= GRAV * dt;
+  P.air += dt; P.vy -= GRAV * dt; if (P.want > 0 && P.rope < 0) { P.want -= dt; if (held) press(true); else P.want = 0; if (P.want <= 0 && P.want > -1 && P.rope < 0) { P.want = -2; hint('h_miss'); if (audio.on) audio.tone(180, 0.08, 'square', 0.05); } }
   if (P.rope >= 0) {
     const a = anch[P.rope]; P.vx += ix * 8.5 * dt; P.L = clamp(P.L - iy * 4 * dt, 2.4, REACH); P.vx *= 1 - 0.12 * dt; P.vy *= 1 - 0.12 * dt; P.x += P.vx * dt; P.y += P.vy * dt;
     const dx = P.x - a.x, dy = P.y - a.y, d = Math.hypot(dx, dy); if (d > P.L) { const nx = dx / d, ny = dy / d, vr = P.vx * nx + P.vy * ny; P.x = a.x + nx * P.L; P.y = a.y + ny * P.L; if (vr > 0) { P.vx -= vr * nx; P.vy -= vr * ny; } }
@@ -275,7 +275,7 @@ function step(dt) {
 async function boot() {
   await new Promise((r) => setTimeout(r, 30)); tex = createTextures(); RU = makeUniforms();
   scene.fog = new THREE.FogExp2(0x88a688, 0.013); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.013;
-  daySky(renderer, scene, new THREE.Vector3(-0.35, 0.3, -0.7).normalize(), { gain: 0.35, size: 450, turbidity: 6, rayleigh: 1.4 }); scene.environmentIntensity = 0.55; scene.background = new THREE.Color(0x93b190);
+  daySky(renderer, scene, new THREE.Vector3(-0.9, 0.42, -0.4).normalize(), { gain: 0.35, size: 450, turbidity: 6, rayleigh: 1.4 }); scene.environmentIntensity = 0.55; scene.background = new THREE.Color(0x93b190);
   sun = new THREE.DirectionalLight(0xffe2b0, 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 130; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe6c8, 0x3a4a2a, 0.75); scene.add(hemi);
   buildWorld(); buildActors(); reset(); sh.mode = 'title'; $('nAlert').querySelector('i').textContent = '🏠'; $('nAlert').className = 'ui warm'; $('flash').style.background = 'radial-gradient(ellipse at center, rgba(200,30,20,0) 40%, rgba(200,30,20,.55))';

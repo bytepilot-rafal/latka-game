@@ -344,7 +344,7 @@ function step(dt) {
   else if (win) { tmpV.set(-2.2, 2.0, 11 / wide); look.lerp(new THREE.Vector3(-2.4, 0.9, 0), Math.min(1, dt * 3)); }
   else { const cx2 = clamp(wx(P.fx), -lim, lim), cy2 = wy(P.fy) + (under ? 0.4 : 1.7); tmpV.set(cx2, cy2 + 0.6, dist); look.lerp(new THREE.Vector3(cx2, cy2 - 0.1, 0), Math.min(1, dt * 6)); }
   camera.position.lerp(tmpV, Math.min(1, dt * 5)); G.shake = Math.max(0, (G.shake || 0) - dt); if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.5; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; } camera.lookAt(look);
-  const dk = sm(1, 12, -camera.position.y); sun.intensity = lerp(2.6, 1.5, dk); hemi.intensity = lerp(0.55, 0.3, dk);
+  const dk = sm(1, 12, -camera.position.y); const dk2 = sm(12, 30, -camera.position.y); sun.intensity = lerp(2.6, 1.5, dk) * lerp(1, 0.55, dk2); hemi.intensity = lerp(0.55, 0.3, dk) * lerp(1, 0.6, dk2); scene.environmentIntensity = lerp(0.5, 0.2, dk2);
   sun.target.position.set(camera.position.x, Math.min(0, camera.position.y), 0); sun.position.copy(sun.target.position).addScaledVector(SUN, 40); sun.target.updateMatrixWorld();
   if (audio.on) audio.update(dt, { tunnel: sm(0, 6, P.fy) * 0.8, night: 0, win, lost: sh.mode === 'lose', dFall: 1e4, dRiver: 1e4, dSock: 1e4, dFire: 1e4, onBridge: false, moving: speed > 0, stepRate: P.state === 'move' ? 5 : 0, sparse: under, vol: 1 });
 }
