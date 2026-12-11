@@ -10,7 +10,7 @@ import { buildDog } from './dog.js';
 import { HQ, addFur, DOG_FUR } from './fur.js';
 import { Particles, fogUniforms, beamMaterial } from './fx.js';
 import { record } from './records.js';
-import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob } from './real.js';
+import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob, chunk } from './real.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeShell, hexC, mixC, mulC, prim, ball, part, buildKid } from './shell.js';
 
@@ -102,16 +102,17 @@ const G0 = () => ({ t: 0, time: 0, bones: 0, gold: 0, falls: 0, endT: 0, zone: -
 const P = { x: 0, y: 1, vx: 0, vy: 0, on: 0, pad: -1, rope: -1, L: 0, face: 1, cp: 0, stun: 0, sink: 0, ropeK: 0, air: 0, last: -1, lastT: 0, hung: 0, want: 0 };
 const anch = ANCH.map(([x, y, k, hi], i) => ({ x, y, x0: x, len: VTOP - y, dry: k === 1, vine: k === 2, sway: k === 3, lift: k === 4, sky: hi === 2, y0: y, up: 0, hi: !!hi, shake: 0, ph: i * 1.7, t: 0, dead: 0, g: null })), pads = [...PADS.map((x) => ({ x, s: 0, m: null, kind: 0, hw: 1.0, top: 0.36, my: 0.3 })), ...MOVERS.map(([x, kind, amp = 0], i) => ({ x, x0: x, s: 0, m: null, kind, amp, hw: kind === 1 || kind === 3 ? 1.75 : 1.1, top: kind === 1 || kind === 3 ? 0.5 : 0.42, t: 0, snap: 0, my: 0, v: 0, ph: i * 2.1 }))], golds = GOLD.map(([x, y]) => ({ x, y, got: false })), shrooms = SHROOM.map(([x, y]) => ({ x, y: y + 0.75, k: 0, m: null })), bones = bonesAt.map(([x, y]) => ({ x, y, got: false }));
 const uRefl = { value: null }, uReflM = { value: new THREE.Matrix4() }, uReflK = { value: 0 }, uRing = { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, -99, 0)) }, reflClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)], noClip = [], noRefl = [];
-let reflRT = null, reflCam = null, ringI = 0;
+let reflRT = null, reflCam = null, ringI = 0, reflN = 0;
 function renderRefl() {                                         // the wood upside down, for the water to show
-  if (!reflRT) return; camera.updateMatrixWorld(); camera.getWorldDirection(V); reflCam.position.set(camera.position.x, -camera.position.y, camera.position.z); reflCam.up.set(0, 1, 0);
+  if (!reflRT || (reflN++ & 1)) return; camera.updateMatrixWorld();   // every other frame is plenty: the picture and its matrix stay a pair
+  camera.getWorldDirection(V); reflCam.position.set(camera.position.x, -camera.position.y, camera.position.z); reflCam.up.set(0, 1, 0);
   reflCam.lookAt(reflCam.position.x + V.x, reflCam.position.y - V.y, reflCam.position.z + V.z); reflCam.projectionMatrix.copy(camera.projectionMatrix); reflCam.updateMatrixWorld(); reflCam.matrixWorldInverse.copy(reflCam.matrixWorld).invert();
   uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
   const vis = noRefl.map((o) => o.visible); for (const o of noRefl) o.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = reflClip;
   renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam); renderer.setRenderTarget(null); renderer.clippingPlanes = noClip; renderer.shadowMap.autoUpdate = au; noRefl.forEach((o, i) => { o.visible = vis[i]; });
 }
 const stormU = { value: new THREE.Vector2() }, uDog = { value: new THREE.Vector3(0, 0, 0) };
-let rain, rainP, bolt, parrots = [], monkey, bflies = [], glowM, lampions = [], torch, torchBeam, skyP, goldMesh, dots, catG, webG, fallTex, frogs = [], flies = [], flyB, flyW, herons = [], fish, lens, dogMats = [], todShown = -1, taps = 0, tapT = 0, RU, tex, dog, outer, inner, blob, leash, ring, boneMesh, pFx, pGlow, stas, sun, hemi, lamps = [], rings = [], target = -1;
+let lampL, rain, rainP, bolt, parrots = [], monkey, bflies = [], glowM, lampions = [], torch, torchBeam, skyP, goldMesh, dots, catG, webG, fallTex, frogs = [], flies = [], flyB, flyW, herons = [], fish, lens, dogMats = [], todShown = -1, taps = 0, tapT = 0, RU, tex, dog, outer, inner, blob, leash, ring, boneMesh, pFx, pGlow, stas, sun, hemi, lamps = [], rings = [], target = -1;
 const skyU = { value: 0 }, SEG = 16, lp = new Float32Array((SEG + 1) * 2), C1 = new THREE.Color(), C2 = new THREE.Color(), ONE = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), look = new THREE.Vector3(), SUN = new THREE.Vector3(-0.35, 0.62, 0.45).normalize();
 
@@ -223,7 +224,8 @@ function buildWorld() {
   // lantern posts on the islands that save the way
   const metal = hexC(0x2a2a30);
   PLAT.forEach(([x0, x1, top, cp], i) => { if (!cp) return; const g = new THREE.Group(), x = x0 + 1.2; part([limb(0, 0, 0, 0, 1.9, 0, 0.06, 0.05, () => hexC(0x6a4a2a), 6), limb(0, 1.85, 0, 0.5, 2.0, 0, 0.035, 0.03, () => metal, 5), prim(new THREE.CylinderGeometry(0.13, 0.1, 0.05, 8).translate(0.5, 1.87, 0), () => metal), prim(new THREE.ConeGeometry(0.15, 0.12, 8).translate(0.5, 1.99, 0).translate(0, -0.34 + 0.34, 0), () => metal)], g);
-    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: 0x55504a, emissive: 0xffb040, emissiveIntensity: 0, roughness: 0.3 })); glass.position.set(0.5, 1.72, 0); g.add(glass); const l = new THREE.PointLight(0xffb050, 0, 9, 1.6); l.position.set(0.5, 1.7, 0.6); g.add(l); g.position.set(x, top, -1.1); scene.add(g); lamps[i] = { glass, l, on: 0 }; });
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: 0x55504a, emissive: 0xffb040, emissiveIntensity: 0, roughness: 0.3 })); glass.position.set(0.5, 1.72, 0); g.add(glass); g.position.set(x, top, -1.1); scene.add(g); lamps[i] = { glass, on: 0, x: x + 0.5, y: top + 1.7 }; });
+  lampL = new THREE.PointLight(0xffb050, 0, 9, 1.6); scene.add(lampL);              // one light for all the lanterns: it sits in the lit one nearest to Łatka
   // the tree house: a great trunk, a deck, a hut, a rope ladder, and Staś
   { const [x0, x1, top] = PLAT[PLAT.length - 1], cx = (x0 + x1) / 2, plank = (x, y, z) => mulC(hexC(0x9a7244), 0.75 + 0.35 * fbm(x * 0.6, z * 5 + y * 3, 2, 5) + 0.1 * Math.sin(x * 9));
     const g = [limb(cx + 1, -1, -3.4, cx + 1.4, 26, -3.6, 1.9, 1.2, barkCol, 14)]; for (let k = 0; k < 7; k++) { const an = k * 0.9; g.push(limb(cx + 1, 2.2, -3.4, cx + 1 + Math.cos(an) * 4, -0.8, -3.4 + Math.sin(an) * 3.4, 0.8, 0.3, barkCol, 7)); }
@@ -484,7 +486,8 @@ function step(dt) {
   { let n = 0; for (const b of golds) { if (b.got) continue; M4.makeRotationY(G.t * 2.6 + b.x).scale(V.set(1.7, 1.7, 1.7)).setPosition(b.x, b.y + Math.sin(G.t * 2.4 + b.x) * 0.14, 0); goldMesh.setMatrixAt(n++, M4); if (Math.random() < dt * 3 && Math.abs(b.x - P.x) < 30) pGlow.spawn(b.x + (Math.random() - 0.5) * 0.8, b.y + (Math.random() - 0.5) * 0.8, 0.2, 0, 0.3, 0, 0.7, 0.02, 0.14, 5, 3.6, 0.8, 0.9, 0, 0); } goldMesh.count = n; goldMesh.instanceMatrix.needsUpdate = true; }
   { let n = 0; if (easy && play && P.rope >= 0) { let x = P.x, y = P.y + 0.4, vx = P.vx, vy = P.vy; if (vy > 0) { vx *= 1.12; vy = vy * 1.12 + 1.2; } for (let k = 0; k < 16; k++) { for (let q = 0; q < 4; q++) { vy -= GRAV * 0.02; vx *= 1 - 0.2 * 0.02; x += vx * 0.02; y += vy * 0.02; } if (y < 0.2) break; const sc = 1 - k * 0.04; dots.setMatrixAt(n++, M4.makeScale(sc, sc, sc).setPosition(x, y, 0.1)); } } dots.count = n; dots.instanceMatrix.needsUpdate = true; }
   for (const s of shrooms) { s.k = Math.max(0, s.k - dt * 2.5); const q = Math.sin(s.k * 9) * s.k * 0.35; s.m.scale.set(1 + q, 1 - q, 1 + q); }
-  lamps.forEach((l) => { if (!l) return; const t = l.on ? 1 : 0, v = l.glass.material.emissiveIntensity; l.glass.material.emissiveIntensity = lerp(v, t * 3.2, Math.min(1, dt * 4)); l.l.intensity = l.glass.material.emissiveIntensity * 3; });
+  lamps.forEach((l) => { if (!l) return; const t = l.on ? 1 : 0, v = l.glass.material.emissiveIntensity; l.glass.material.emissiveIntensity = lerp(v, t * 3.2, Math.min(1, dt * 4)); });
+  { let b = null; for (const l of lamps) if (l && l.glass.material.emissiveIntensity > 0.02 && (!b || Math.abs(l.x - P.x) < Math.abs(b.x - P.x))) b = l; if (b) lampL.position.set(b.x, b.y, -0.5); lampL.intensity = b ? b.glass.material.emissiveIntensity * 3 : 0; }
   { let n = 0; for (const b of bones) { if (b.got) continue; M4.makeRotationY(G.t * 2 + b.x).setPosition(b.x, b.y + Math.sin(G.t * 2.4 + b.x) * 0.12, 0); boneMesh.setMatrixAt(n++, M4); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true; }
   for (const r of rings) { r.t += dt; const k = r.t / 1.4; r.m.material.opacity = k < 1 ? (1 - k) * 0.6 : 0; r.m.scale.setScalar(0.4 + k * 2.6); }
   // ---- Łatka and the leash
@@ -572,7 +575,13 @@ async function boot() {
   daySky(renderer, scene, new THREE.Vector3(-0.9, 0.42, -0.4).normalize(), { gain: 0.35, size: 450, turbidity: 6, rayleigh: 1.4 }); scene.environmentIntensity = 0.55; scene.background = new THREE.Color(0x93b190);
   sun = new THREE.DirectionalLight(0xffe2b0, 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 130; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe6c8, 0x3a4a2a, 0.75); scene.add(hemi);
-  buildWorld(); buildActors(); buildExtras(); reset(); sh.mode = 'title'; $('nAlert').querySelector('i').textContent = '🏠'; $('nAlert').className = 'ui warm'; $('flash').style.background = 'radial-gradient(ellipse at center, rgba(200,30,20,0) 40%, rgba(200,30,20,.55))';
+  buildWorld(); buildActors(); buildExtras();
+  // the wood is 500 m long and a tenth of it is in sight: cut the big still meshes into stretches the renderer can skip
+  { const live = new Set([boneMesh, goldMesh, dots, leash, flyB, flyW]), M = new THREE.Matrix4();
+    for (const o of [...scene.children]) { if (!o.isMesh || live.has(o) || o.material.transparent || !o.material.isMeshStandardMaterial) continue; const ge = o.geometry; let n = (ge.index ? ge.index.count : ge.attributes.position.count) / 3, a = 1e9, b = -1e9;
+      if (o.isInstancedMesh) { n *= o.count; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); a = Math.min(a, M.elements[12]); b = Math.max(b, M.elements[12]); } } else { ge.computeBoundingBox(); a = ge.boundingBox.min.x; b = ge.boundingBox.max.x; }
+      if (n > 2500 && b - a > 150) chunk(o, 48); } }
+  reset(); sh.mode = 'title'; $('nAlert').querySelector('i').textContent = '🏠'; $('nAlert').className = 'ui warm'; $('flash').style.background = 'radial-gradient(ellipse at center, rgba(200,30,20,0) 40%, rgba(200,30,20,.55))';
   if (!sh.isTouch) { reflRT = new THREE.WebGLRenderTarget(HQ ? 960 : 640, HQ ? 540 : 360, { type: THREE.HalfFloatType }); uRefl.value = reflRT.texture; uReflK.value = 1; reflCam = camera.clone(); noRefl.push(ring, blob, pFx.mesh, ...rings.map((q) => q.m)); const d0 = sh.draw; sh.draw = () => { renderRefl(); d0(); }; }
   $('title').querySelector('h1').addEventListener('click', () => { const now = performance.now(); taps = now - tapT < 700 ? taps + 1 : 1; tapT = now; if (taps >= 5) { taps = 0; setEasy(!easy); } });
   step(0.016); renderer.compile(scene, camera); sh.draw();

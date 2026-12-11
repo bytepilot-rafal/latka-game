@@ -18,7 +18,7 @@ import { Particles, fogUniforms, beamMaterial } from './fx.js';
 import { AudioSys } from './audio.js';
 import {} from './testmode.js';
 import { record } from './records.js';
-import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob } from './real.js';
+import { makeUniforms, patchMat, waterMat, daySky, plantTrees, leafBlob, chunk } from './real.js';
 import { Builder, worldMat, roofGeo, canvasTex } from './kit.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,7 +90,7 @@ composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.7; gl_FragColor = vec4(max(c.rgb * v, 0.0), 1.0); }' }));
 composer.addPass(new OutputPass());
-const draw = () => { if (reflRT) renderRefl(); composer.render(); };
+const draw = () => { for (const q of farLod) { const far = Math.hypot(q[2] - camera.position.x, q[3] - camera.position.z) > q[4]; q[0].visible = !far; q[1].visible = far; } if (reflRT) renderRefl(); composer.render(); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); composer.setPixelRatio(pixelRatio); composer.setSize(w, h); }
 window.addEventListener('resize', resize); resize();
 
@@ -101,7 +101,7 @@ const P = { x: START.x, z: START.z, y: 0, yaw: Math.PI, speed: 0, vx: 0, vz: 0, 
 const input = { x: 0, y: 0, wx: 0, wz: 0 }, keys = {}, touch = { x: 0, y: 0 };
 const audio = new AudioSys();
 let dog, cat, tex, pAdd, pAlpha, sun, hemi, RU, overcast, clouds, shafts, stas, boar, fox, beam, sausage, mirror;
-let nearTrees = [];
+let nearTrees = [], reflN = 0; const farLod = [];
 const STONES = [], uDog = { value: new THREE.Vector3() }, uLit = { value: 1 }, uRip = { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, -99, 0)) };
 let ripI = 0, ripT = 0;
 const ripple = (x, z, a) => { ripI = (ripI + 1) % 14; uRip.value[ripI].set(x, z, G.t, a); };     // a ring of waves spreading over the stream
@@ -226,7 +226,7 @@ function treeKinds() {
   const bark = (c) => (x, y) => { const k = 0.75 + vnoise(y * 3, x * 9, 3) * 0.5; return [c[0] * k, c[1] * k, c[2] * k]; }, brown = bark([0.115, 0.082, 0.058]), grey = bark([0.105, 0.095, 0.082]);
   const red = (x, y) => { const k = 0.75 + vnoise(y * 3, x * 9, 3) * 0.5, t = sm(2.5, 6, y); return [lerp(0.11, 0.2, t) * k, lerp(0.09, 0.105, t) * k, lerp(0.075, 0.06, t) * k]; };
   const white = (x, y, z) => { const dk = vnoise(y * 2.6, Math.atan2(z, x) * 1.4, 8) > 0.7 || y < 0.5; return dk ? [0.04, 0.04, 0.035] : [0.62, 0.62, 0.58]; };
-  const crown = (list, sy) => mergeGeometries(list.map(([r, x, y, z, d], i) => leafBlob(r, sy, 3 + i * 4, d || 1, x, y, z)));
+  const crown = (list, sy) => { const mk = (low) => mergeGeometries(list.map(([r, x, y, z, d], i) => leafBlob(r, sy, 3 + i * 4, (d || 1) - low, x, y, z))), g = mk(0); g.userData.low = mk(1); return g; };   // and a plainer crown for trees far away
   return [
     { hue: [0.17, 0.3, 0.075], trunk: mergeGeometries([stem(0.36, 0.2, 5.4, brown, 0.16), limb(3.5, 0.3, 0.8, 3.2, 0.16, brown), limb(4.0, 2.4, 0.72, 3.0, 0.15, brown), limb(4.4, 4.4, 0.62, 2.9, 0.14, brown)]),      // an oak
       leaf: crown([[2.7, 0, 7.5, 0, 2], [2.0, 1.9, 6.5, 0.6], [1.9, -1.7, 6.4, -0.9], [1.7, 0.3, 6.2, -1.9], [1.8, -0.6, 6.6, 1.8], [1.6, 0.8, 9.0, 0.3], [1.3, -1.3, 8.5, 0.9], [1.2, 2.5, 5.3, -1.2], [1.1, -2.4, 5.2, 1.0]], 0.85) },
@@ -251,7 +251,8 @@ function plantForest(list) {
       dummy.position.set(x, y - 0.25, z); dummy.rotation.set((R() - 0.5) * 0.07, R() * 6.28, (R() - 0.5) * 0.07); dummy.scale.set(s * (0.85 + R() * 0.3), s * (0.9 + R() * 0.3), s * (0.85 + R() * 0.3)); dummy.updateMatrix(); tm.setMatrixAt(i, dummy.matrix); lm.setMatrixAt(i, dummy.matrix);
       const v = 0.8 + R() * 0.4, warm = R() < 0.12 ? 1.5 : 1 + (R() - 0.5) * 0.25; lm.setColorAt(i, col.setRGB(k.hue[0] * v * warm, k.hue[1] * v, k.hue[2] * v)); tm.setColorAt(i, col.setScalar(0.85 + R() * 0.3));
     });
-    for (const m of [tm, lm]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+    const cut = (m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); return chunk(m, 48); }, hi = (cut(tm), cut(lm));   // in 48 m squares: only those in sight are drawn
+    if (k.leaf.userData.low) { const l2 = new THREE.InstancedMesh(k.leaf.userData.low, leafM, a.length); l2.instanceMatrix = lm.instanceMatrix; l2.instanceColor = lm.instanceColor; cut(l2).forEach((m, i) => { m.visible = false; farLod.push([hi[i], m, m.boundingSphere.center.x, m.boundingSphere.center.z, 75]); }); }
   });
 }
 // a fern: a rosette of arching fronds; a boulder: a lumpy stone with moss on top
@@ -283,7 +284,7 @@ function buildWorld() {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
     const t = canvasTex(256, 256, (c, w, h) => { const im = c.createImageData(w, h), d = im.data, q = rng(4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 150 + fbm(x * 0.06, y * 0.06, 4, 9) * 70 + q() * 50, i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } c.putImageData(im, 0, 0); }, 90, 90);
-    const m = new THREE.Mesh(g, patchMat(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, color: new THREE.Color(1.25, 1.25, 1.25) }), RU, { grain: 0.7, cloud: 0.3, cs: 0.006 })), tm = m.material, tb = tm.onBeforeCompile; m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, patchMat(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, color: new THREE.Color(1.25, 1.25, 1.25) }), RU, { grain: 0.7, cloud: 0.3, cs: 0.006 })), tm = m.material, tb = tm.onBeforeCompile; m.receiveShadow = true; scene.add(m); chunk(m, 73);
     // rain: the ground darkens and takes a sheen, and puddles that mirror the sky gather where the noise says the ground dips
     tm.onBeforeCompile = (sh) => { tb(sh); sh.uniforms.uWet = uWet; sh.fragmentShader = sh.fragmentShader.replace('uniform float uTime;', 'uniform float uTime; uniform float uWet; float gPud;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ngPud = uWet * smoothstep(0.64 - uWet * 0.08, 0.69 - uWet * 0.07, texture2D(uCloud, vWp.xz * 0.037).r * 0.75 + texture2D(uDetail, vWp.xz * 0.11).g * 0.25); diffuseColor.rgb *= 1.0 - 0.35 * uWet - 0.3 * gPud;')
@@ -318,7 +319,9 @@ function buildWorld() {
     if (q > (far ? 0.6 : F > 0.5 ? 0.42 : grove ? 0.3 : 0.012) || Math.abs(z - sZ(x)) < 6.5 || Math.hypot(x, z - 84) < 21 || !clear(x, z) || z > 108) continue;
     (far ? TREES : NEAR).push([x, H(x, z), z, F > 0.5 || far ? (kind < 0.45 ? 1 : kind < 0.8 ? 2 : 0) : grove && kind < 0.85 ? 3 : 0, sc]); if (!far) circles.push({ x, z, r: 0.42 * sc });
   }
-  plantTrees(scene, TREES, extend(patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), 'scentfar'), rng(77), 1); plantForest(NEAR); nearTrees = NEAR;
+  { const tm = extend(patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), 'scentfar'), cut = (low) => plantTrees(scene, TREES, tm, rng(77), 1, low).flatMap((m) => chunk(m, 48));
+    const hi = cut(false), lo = cut(true); hi.forEach((m, i) => { lo[i].visible = false; farLod.push([m, lo[i], m.boundingSphere.center.x, m.boundingSphere.center.z, 95]); }); }   // the same trees twice: whole ones near, plainer ones beyond 95 m
+  plantForest(NEAR); nearTrees = NEAR;
   // ---- undergrowth, rocks, toadstools and fallen logs in the forest; flowers and bushes on the meadow
   for (let i = 0; i < 900; i++) {
     const x = -95 + R() * 190, z = -100 + R() * 168, F = forest(x, z), y = H(x, z), d = Math.abs(z - sZ(x)), q = R(); if (d < 4.5 || Math.hypot(x, z - 84) < 16) continue;
@@ -351,7 +354,7 @@ function buildWorld() {
     boot: () => { const q = new Builder(4); q.cyl(0.085, 0.075, 0.32, 0, 0.04, 0, 0xf2c21a, 10); q.add(new THREE.SphereGeometry(0.09, 10, 8).scale(1, 0.75, 1.9), 0xf2c21a, 0, 0.07, 0.09, 0, 0.02); q.cyl(0.09, 0.09, 0.03, 0, 0.35, 0, 0xd9a60f, 10); const m = q.mesh(); m.rotation.z = 0.5; return m; },
     basket: () => { const q = new Builder(5); q.cyl(0.24, 0.18, 0.2, 0, 0, 0, 0x9a6a3a, 12); q.add(new THREE.TorusGeometry(0.22, 0.02, 6, 16, Math.PI), 0x7a4f28, 0, 0.18, 0, 0, 0.03); for (let k = 0; k < 5; k++) { const a = k * 1.3; q.add(new THREE.SphereGeometry(0.07, 8, 5, 0, 6.283, 0, 1.6), 0x7a4a22, Math.cos(a) * 0.1, 0.2, Math.sin(a) * 0.1, 0, 0.1); } return q.mesh(); } };
   for (const it of ITEMS) { it.m = item[it.id](); it.m.scale.setScalar(1.3); it.y = Math.max(H(it.x, it.z), WATER_Y) + 0.03; it.m.position.set(it.x, it.y, it.z); it.m.rotation.y = r() * 6; scene.add(it.m); }
-  scene.add(b.mesh());
+  { const m = b.mesh(); scene.add(m); chunk(m, 48); }
 }
 // Blades of grass over the meadow, swaying in the wind.
 function buildGrass() {
@@ -366,7 +369,7 @@ function buildGrass() {
   const mat = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), RU, { cloud: 0.3, cs: 0.006 }), base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh) => { base(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime, uGust; uniform vec4 uBend[4];').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float gw = uGust * (0.55 + 0.45 * sin(uTime * 0.8 - position.x * 0.11 - position.z * 0.07)); transformed.xz += aTip * (0.09 + gw * 0.1) * vec2(sin(uTime * (1.9 + uGust * 2.0) + position.x * 0.7 + position.z * 0.5), cos(uTime * (1.4 + uGust * 1.6) + position.z * 0.6 - position.x * 0.3)) + aTip * gw * vec2(0.16, 0.07); transformed.y -= aTip * gw * 0.05; }\nfor (int i = 0; i < 4; i++) { vec2 dv = position.xz - uBend[i].xy; float l = length(dv), f = aTip * uBend[i].w * (1.0 - smoothstep(0.0, uBend[i].z, l)); transformed.xz += dv / max(l, 0.05) * f * 0.2; transformed.y -= f * 0.15; }'); sh.uniforms.uBend = benders; sh.uniforms.uGust = uGust; };
   mat.customProgramCacheKey = () => 'meadowblades';
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); noRefl.push(m);
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); noRefl.push(...chunk(m, 34));
 }
 // ------------------------------------------------------------------ the boy and the animals
 // Their bodies are smooth shapes lofted through elliptical rings [z, y, rx, ry] and painted per vertex (a pale belly, a
@@ -564,7 +567,7 @@ function stepLife(dt, play, wet, rain) {
 const uRefl = { value: null }, uReflM = { value: new THREE.Matrix4() }, uReflK = { value: 0 }, reflClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y + 0.03)], noClip = [];
 let reflRT = null, reflCam = null;
 function renderRefl() {
-  const on = G.mode !== 'load' && Math.abs(camera.position.z - sZ(camera.position.x)) < 45 && camera.position.y > WATER_Y + 0.3; uReflK.value = on ? 1 : 0; mirror.userData.off = on; if (!on) return;
+  const on = G.mode !== 'load' && Math.abs(camera.position.z - sZ(camera.position.x)) < 45 && camera.position.y > WATER_Y + 0.3; uReflK.value = on ? 1 : 0; mirror.userData.off = on; if (!on) { reflN = 0; return; } if (reflN++ & 1) return;   // every other frame is plenty: the picture and its matrix stay a pair
   camera.updateMatrixWorld(); camera.getWorldDirection(tmpV); reflCam.position.set(camera.position.x, 2 * WATER_Y - camera.position.y, camera.position.z); reflCam.up.set(0, 1, 0);
   reflCam.lookAt(reflCam.position.x + tmpV.x, reflCam.position.y - tmpV.y, reflCam.position.z + tmpV.z); reflCam.projectionMatrix.copy(camera.projectionMatrix); reflCam.updateMatrixWorld(); reflCam.matrixWorldInverse.copy(reflCam.matrixWorld).invert();
   uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);

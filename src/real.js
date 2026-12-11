@@ -66,16 +66,21 @@ export function leafBlob(r, sy = 0.85, s = 1, detail = 1, x = 0, y = 0, z = 0) {
   return paint(g, (px, py, pz) => { const q = Math.min(1.1, Math.max(0.25, 0.52 + (py - y) / (r * sy) * 0.42 + (vnoise(px * 1.7 + s, pz * 1.7, 9) - 0.5) * 0.3)); return [q, q, q]; });
 }
 const trunk = (r, h) => paint(new THREE.CylinderGeometry(r * 0.7, r, h, 6, 1, true).toNonIndexed().translate(0, h / 2, 0), () => [0.42, 0.3, 0.22]);
-const cone = (r, h, y, s) => { const g = new THREE.ConeGeometry(r, h, 10, 3, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), q = 1 + (vnoise(a * 2.2 + s, p.getY(i) * 1.3, s) - 0.5) * 0.36; p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } g.computeVertexNormals(); return paint(g.toNonIndexed().translate(0, y + h / 2, 0), (px, py) => { const q = 0.45 + (py - y) / h * 0.6; return [q, q, q]; }); };
+const cone = (r, h, y, s, low) => { const g = new THREE.ConeGeometry(r, h, low ? 6 : 10, low ? 1 : 3, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), q = 1 + (vnoise(a * 2.2 + s, p.getY(i) * 1.3, s) - 0.5) * 0.36; p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } g.computeVertexNormals(); return paint(g.toNonIndexed().translate(0, y + h / 2, 0), (px, py) => { const q = 0.45 + (py - y) / h * 0.6; return [q, q, q]; }); };
 // three kinds, each about 11–15 m tall: a broadleaf, a spruce, a pine
-export const treeGeos = () => [
+// low: the same trees with a quarter of the triangles, for those far away
+export const treeGeos = (low) => (low ? [
+  mergeGeometries([trunk(0.35, 5), leafBlob(3.7, 0.85, 1, 1, 0, 7.2, 0), leafBlob(2.5, 0.9, 5, 0, 1.7, 8.7, 0.9), leafBlob(2.4, 0.85, 9, 0, -1.5, 6.3, -1.1)]),
+  mergeGeometries([trunk(0.3, 4), cone(3.3, 6, 2.4, 1, 1), cone(2.7, 5.5, 5.4, 2, 1), cone(2.0, 5, 8.4, 3, 1), cone(1.2, 4.2, 11.4, 4, 1)]),
+  mergeGeometries([trunk(0.32, 7), leafBlob(3.4, 0.6, 14, 1, 0, 8.6, 0), leafBlob(2.3, 0.65, 17, 0, 1.3, 10.2, -0.7), leafBlob(2.0, 0.6, 21, 0, -1.4, 7.6, 0.8)]),
+] : [
   mergeGeometries([trunk(0.35, 5), leafBlob(3.7, 0.85, 1, 2, 0, 7.2, 0), leafBlob(2.5, 0.9, 5, 1, 1.7, 8.7, 0.9), leafBlob(2.4, 0.85, 9, 1, -1.5, 6.3, -1.1)]),
   mergeGeometries([trunk(0.3, 4), cone(3.3, 6, 2.4, 1), cone(2.7, 5.5, 5.4, 2), cone(2.0, 5, 8.4, 3), cone(1.2, 4.2, 11.4, 4)]),
   mergeGeometries([trunk(0.32, 7), leafBlob(3.4, 0.6, 14, 2, 0, 8.6, 0), leafBlob(2.3, 0.65, 17, 1, 1.3, 10.2, -0.7), leafBlob(2.0, 0.6, 21, 1, -1.4, 7.6, 0.8)]),
-];
+]);
 // list: [x, y, z, kind, scale]; light: how bright the leaves are (lower at night)
-export function plantTrees(scene, list, mat, R, light = 1) {
-  const GEO = treeGeos(), dummy = new THREE.Object3D(), col = new THREE.Color(), out = [];
+export function plantTrees(scene, list, mat, R, light = 1, low = false) {
+  const GEO = treeGeos(low), dummy = new THREE.Object3D(), col = new THREE.Color(), out = [];
   for (let type = 0; type < 3; type++) {
     const a = list.filter((t) => t[3] === type); if (!a.length) continue; const m = new THREE.InstancedMesh(GEO[type], mat, a.length);
     a.forEach(([x, y, z, , s], i) => {
@@ -86,4 +91,23 @@ export function plantTrees(scene, list, mat, R, light = 1) {
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); out.push(m);
   }
   return out;
+}
+
+// Cut a big still mesh (plain or instanced) into pieces on a grid `size` metres wide, so that only the pieces in sight
+// (of the camera, of the sun for shadows, of the mirror camera) are drawn. Returns the pieces; the mesh itself is removed.
+export function chunk(mesh, size = 48) {
+  const par = mesh.parent, out = [], B = new Map(), put = (x, z, i) => { const k = Math.floor(x / size) + '_' + Math.floor(z / size); let a = B.get(k); if (!a) B.set(k, a = []); a.push(i); };
+  const add = (m) => { m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale); m.customDepthMaterial = mesh.customDepthMaterial; if (par) par.add(m); out.push(m); };
+  if (mesh.isInstancedMesh) {
+    const M = new THREE.Matrix4(), c = new THREE.Color(); for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, M); put(M.elements[12], M.elements[14], i); }
+    for (const a of B.values()) { const m = new THREE.InstancedMesh(mesh.geometry, mesh.material, a.length); a.forEach((i, j) => { mesh.getMatrixAt(i, M); m.setMatrixAt(j, M); if (mesh.instanceColor) { mesh.getColorAt(i, c); m.setColorAt(j, c); } }); m.computeBoundingSphere(); add(m); }
+  } else {
+    const g = mesh.geometry, pos = g.attributes.position, ix = g.index, nt = (ix ? ix.count : pos.count) / 3, at = (i) => (ix ? ix.getX(i) : i), names = Object.keys(g.attributes);
+    for (let t = 0; t < nt; t++) { const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2); put((pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3, t); }
+    for (const tris of B.values()) { const map = new Map(), order = [], idx = new Uint32Array(tris.length * 3); tris.forEach((t, j) => { for (let k = 0; k < 3; k++) { const v = at(t * 3 + k); let n = map.get(v); if (n === undefined) { n = order.length; map.set(v, n); order.push(v); } idx[j * 3 + k] = n; } });
+      const ng = new THREE.BufferGeometry(); for (const name of names) { const src = g.attributes[name], s = src.itemSize, arr = new src.array.constructor(order.length * s); for (let j = 0; j < order.length; j++) for (let k = 0; k < s; k++) arr[j * s + k] = src.array[order[j] * s + k]; ng.setAttribute(name, new THREE.BufferAttribute(arr, s, src.normalized)); }
+      if (ix) ng.setIndex(new THREE.BufferAttribute(order.length > 65535 ? idx : new Uint16Array(idx), 1)); ng.computeBoundingSphere(); add(new THREE.Mesh(ng, mesh.material)); }
+    g.dispose();
+  }
+  if (par) par.remove(mesh); return out;
 }
