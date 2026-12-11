@@ -99,7 +99,7 @@ function generate() {
 // ------------------------------------------------------------------ state
 const G0 = () => ({ t: 0, time: 0, bones: 0, bis: 0, endT: 0, barkT: 9, barkCd: 0, zone: -1, scan: 0, partyT: 0, dug: 0, planks: 5, gems: 0, finds: 0, stolen: 0, dirt: 0, dirtShown: -1, shakeT: 0, wasUnder: false, waterT: 0, tick: 0, wet: false, push: null, mapT: 0, roar: false, peek: 0 }), G = G0();
 const P = { cx: HOME, cy: -1, fx: HOME, fy: -1, ax: HOME, ay: -1, state: 'idle', t: 0, dur: 0, face: 1, tilt: 0, carry: -1, stamina: 100, stun: 0, noPick: 0, digX: 0, digY: 0, digT: 0, moved: 0 };
-const wob = new Map(), fallers = [], items = new Map(), moles = [], trail = new Float32Array(W * D), trailOn = new Set(), chunks = [], allItems = [], props = new Set(), water = new Float32Array(W * D), springs = [];
+const wob = new Map(), fallers = [], items = new Map(), moles = [], trail = new Float32Array(W * D), tmask = new Uint8Array(W * D), trailOn = new Set(), chunks = [], allItems = [], props = new Set(), water = new Float32Array(W * D), springs = [];
 let propsDirty = true, dinoG, aNb, occTex, roots, rootsDirty = true, mound, hill, hillMole, dogMats = [], mapC, mapX, mapDirty = true, waterMesh, plankMesh, starMesh, debris, RU, tex, dog, dh, blocks, aInfo, aEdge, lumps, pDirt, pGlow, stas, sun, hemi, dino = [], barrow, rope, mouth, lampGlow;
 const MUD = new THREE.Color(0.3, 0.19, 0.1), M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tmpV = new THREE.Vector3(), look = new THREE.Vector3(0, 0, 0), SUN = new THREE.Vector3(0.3, 0.75, 0.6).normalize();
 const wx = (cx) => cx - HOME, wy = (cy) => -cy - 0.5;
@@ -149,15 +149,18 @@ function buildBlocks() {
           else if (vInfo.z < 2.5) { float hw = 0.14 * (1.0 - pow(abs(q.x) / 0.3, 2.0)), m = step(abs(q.x), 0.3) * smoothstep(0.0, 0.02, hw - abs(q.y)); float vein = max(smoothstep(0.012, 0.004, abs(q.y)), 0.7 * smoothstep(0.1, 0.03, abs(fract((q.x - abs(q.y) * 0.9) * 13.0) - 0.5)));
             col = mix(col, col * 0.5 + vec3(0.03, 0.025, 0.0), m * 0.8); col = mix(col, col * 2.0 + 0.05, m * vein * 0.55); }
           else { float y0 = sin(q.x * 13.0 + uT * 3.0) * 0.04, len = 0.2 + 0.04 * sin(uT * 1.7 + ca), m = smoothstep(0.03, 0.02, abs(q.y - y0)) * smoothstep(len, len - 0.03, abs(q.x)); col = mix(col, vec3(0.86, 0.5, 0.48) * (0.8 + 0.2 * step(0.0, sin(q.x * 110.0))), m); } }
-        if (vInfo.w > 0.0) { float m = (1.0 - smoothstep(0.46, 0.62, length(vLp.xy) + (n2 - 0.5) * 0.28)) * smoothstep(0.0, 0.3, vInfo.w) * front; vec3 cr = vor(uv * 13.0 + 3.0); vec3 churn = col * (0.42 + 0.5 * smoothstep(0.05, 0.5, cr.x)) + col * 0.9 * step(0.72, cr.z) * smoothstep(0.3, 0.1, cr.x);
-          float rimT = smoothstep(0.3, 0.46, length(vLp.xy) + (n2 - 0.5) * 0.28) * m; col = mix(col, churn, m * 0.92); col *= 1.0 - rimT * 0.35; }
+        if (vInfo.w > 0.0 && front > 0.5) { float mk = floor(vInfo.w + 0.001), sg = clamp(fract(vInfo.w) / 0.99, 0.0, 1.0), d = 9.0; vec2 q = vLp.xy + (vec2(vn(uv * 4.0 + 3.0), vn(uv * 4.0 + 17.0)) - 0.5) * 0.16;
+          if (mod(mk, 2.0) > 0.5) d = min(d, length(q - vec2(-1.0, 0.0) * clamp(-q.x, 0.0, 0.5))); if (mod(floor(mk / 2.0), 2.0) > 0.5) d = min(d, length(q - vec2(1.0, 0.0) * clamp(q.x, 0.0, 0.5)));
+          if (mod(floor(mk / 4.0), 2.0) > 0.5) d = min(d, length(q - vec2(0.0, 1.0) * clamp(q.y, 0.0, 0.5))); if (mod(floor(mk / 8.0), 2.0) > 0.5) d = min(d, length(q - vec2(0.0, -1.0) * clamp(-q.y, 0.0, 0.5)));
+          float wd = 0.035 + 0.05 * (1.0 - sg), core = 1.0 - smoothstep(wd * 0.4, wd, d), halo = 1.0 - smoothstep(wd, wd * 2.6, d), cr = vn(uv * 26.0);
+          col = mix(col, col * 1.45 + 0.025, halo * sg * (0.45 + 0.4 * cr)); col = mix(col, col * 0.6, core * sg * sg * 0.7); }
         if (vInfo.y > 0.0) { vec3 ck = vor(uv * 3.3 + 11.0), ck2 = vor(uv * 7.0 + 5.0); float reach = smoothstep(vInfo.y * 0.95 + 0.12, vInfo.y * 0.95 - 0.1, length(vLp.xy)); float ln = max(smoothstep(0.02 + 0.07 * vInfo.y, 0.0, ck.y - ck.x), 0.6 * smoothstep(0.05 * vInfo.y, 0.0, ck2.y - ck2.x) * step(0.5, vInfo.y)); col = mix(col, col * 0.16, ln * reach * front); col *= 1.0 + 0.25 * vInfo.y * (ck.z - 0.4) * front; }
         float e = max(max(vEdge.x * smoothstep(-0.3, -0.5, vLp.x), vEdge.y * smoothstep(0.3, 0.5, vLp.x)), max(min(vEdge.z, 1.0) * smoothstep(0.3, 0.5, vLp.y), vEdge.w * smoothstep(-0.3, -0.5, vLp.y)));
         col = mix(col, col * 1.7 + 0.03, e * front * (0.45 + 0.5 * n2));
         if (vEdge.z > 1.5) { float g2 = smoothstep(0.3 - n2 * 0.22, 0.38, vLp.y); col = mix(col, vec3(0.17, 0.4, 0.08) * (0.7 + 0.6 * n2), g2); }
         col *= mix(0.45, 1.0, front) * mix(1.0, 0.5, smoothstep(0.03, 0.7, depth)); diffuseColor.rgb = col; }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.1, 0.6, 0.7) * digGlow;'); };
-  mat.customProgramCacheKey = () => 'digearth2';
+  mat.customProgramCacheKey = () => 'digearth3';
   blocks = new THREE.InstancedMesh(geo, mat, N); blocks.frustumCulled = false; blocks.receiveShadow = true; scene.add(blocks);
   // the earth to the left, to the right and below goes on: a grassy strip and bedrock under it on either side, bedrock underneath
   const fill = (i, x, y, sx, sy, t, top) => { blocks.setMatrixAt(i, M4.makeScale(sx, sy, 1).setPosition(x, y, 0)); aInfo.setXYZW(i, t, 0, 0, 0); aEdge.setXYZW(i, 0, 0, top, 0); aNb.setXYZW(i, t, t, t, t); };
@@ -187,7 +190,7 @@ function buildBlocks() {
 }
 function paint(x, y) {
   if (x < 0 || x >= W || y < 0 || y >= D) return; const i = y * W + x, t = grid[i];
-  blocks.setMatrixAt(i, t === AIR || t === BOULDER ? ZERO : M4.makeTranslation(wx(x), wy(y), 0)); aInfo.setXYZW(i, t, 0, deco[i], trail[i]); { const nb = (X, Y) => { const q = get(X, Y); return q === AIR || q === BOULDER || X < 0 || X >= W || Y >= D ? t : q; }; aNb.setXYZW(i, nb(x - 1, y), nb(x + 1, y), y === 0 ? t : nb(x, y - 1), nb(x, y + 1)); aNb.needsUpdate = true; }
+  blocks.setMatrixAt(i, t === AIR || t === BOULDER ? ZERO : M4.makeTranslation(wx(x), wy(y), 0)); aInfo.setXYZW(i, t, 0, deco[i], trail[i] > 0 ? tmask[i] + trail[i] * 0.99 : 0); { const nb = (X, Y) => { const q = get(X, Y); return q === AIR || q === BOULDER || X < 0 || X >= W || Y >= D ? t : q; }; aNb.setXYZW(i, nb(x - 1, y), nb(x + 1, y), y === 0 ? t : nb(x, y - 1), nb(x, y + 1)); aNb.needsUpdate = true; }
   occ[i] = t === AIR ? 0 : 255; if (occTex) occTex.needsUpdate = true; mapDirty = true; if (y < 7) rootsDirty = true;
   aEdge.setXYZW(i, get(x - 1, y) === AIR ? 1 : 0, get(x + 1, y) === AIR ? 1 : 0, y === 0 ? 2 : get(x, y - 1) === AIR ? 1 : 0, get(x, y + 1) === AIR ? 1 : 0);
   blocks.instanceMatrix.needsUpdate = true; aInfo.needsUpdate = true; aEdge.needsUpdate = true;
@@ -244,7 +247,7 @@ function stepChunks(dt) {
     const fy = Math.floor(-q.y), fx2 = Math.round(q.x + HOME); if (q.vy < 0 && get(fx2, fy + 1) !== AIR && -q.y - fy > 1 - q.s * 0.5 - 0.02) { q.y = -(fy + 1 - q.s * 0.5); q.vy *= -0.3; q.vx *= 0.6; q.sp *= 0.5; }
     const k = q.s * sm(1, 0.55, q.life / q.max) * sm(0, 0.06, q.life + 0.03); debris.setMatrixAt(n, M4.compose(tmpV.set(q.x, q.y, q.z), Q4.setFromEuler(E3.set(q.rx, q.ry, q.rz)), S3.set(k, k, k))); debris.setColorAt(n, lumpCol.setRGB(q.r, q.g, q.b)); n++; }
   if (n || debris.count) { debris.count = n; debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true; }
-  for (const i of trailOn) { trail[i] = Math.max(0, trail[i] - dt / 7); if (grid[i] === AIR) trail[i] = 0; aInfo.setW(i, trail[i]); if (trail[i] <= 0) trailOn.delete(i); aInfo.needsUpdate = true; }
+  for (const i of trailOn) { trail[i] = Math.max(0, trail[i] - dt / 9); if (grid[i] === AIR) trail[i] = 0; if (trail[i] <= 0) { tmask[i] = 0; trailOn.delete(i); } aInfo.setW(i, trail[i] > 0 ? tmask[i] + trail[i] * 0.99 : 0); aInfo.needsUpdate = true; }
 }
 function drawLumps() {
   let n = 0; const put = (x, y, r, col, rot) => { if (n >= 40) return; M4.makeRotationZ(rot).scale(tmpV.set(r, r, r)).setPosition(x, y, 0); lumps.setMatrixAt(n, M4); lumps.setColorAt(n, lumpCol.setHex(col)); n++; };
@@ -369,7 +372,7 @@ function hud() {
   const a = Math.round(clamp(P.stamina, 0, 100) / 4) * 4; if (hud.a !== a) { hud.a = a; $('nBar').style.width = a + '%'; $('nAlert').className = 'ui' + (a < 25 ? ' hot' : ' warm'); }
 }
 function reset() {
-  grid.set(start); water.fill(0); springs.length = 0; props.clear(); propsDirty = true; trail.fill(0); trailOn.clear(); chunks.length = 0; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) paint(x, y); wob.clear(); fallers.length = 0; lumpsDirty = true;
+  grid.set(start); water.fill(0); springs.length = 0; props.clear(); propsDirty = true; trail.fill(0); tmask.fill(0); trailOn.clear(); chunks.length = 0; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) paint(x, y); wob.clear(); fallers.length = 0; lumpsDirty = true;
   Object.assign(G, G0());
   Object.assign(P, { cx: HOME, cy: -1, fx: HOME, fy: -1, state: 'idle', t: 0, face: 1, tilt: 0, carry: -1, stamina: 100, stun: 0, noPick: 0, digT: 0, moved: 0 });
   items.clear(); for (const it of allItems) { it.i = it.home; it.free = grid[it.home] === AIR; it.held = false; it.gone = false; it.m.visible = true; items.set(it.i, it); place(it); }
@@ -455,7 +458,8 @@ function stepMoles(dt, play) {
     }
     const inAir = get(Math.round(m.fx), Math.round(m.fy)) === AIR; m.g.position.set(wx(m.fx), wy(m.fy) - (inAir ? 0.5 : 0.22), inAir ? 0.15 : 0.92); if (m.dx) m.face = m.dx; const yaw = (m.face || 1) * Math.PI / 2 * (inAir ? 1 : 0.6), u = m.g.userData; m.g.rotation.y += (yaw - m.g.rotation.y) * Math.min(1, dt * 10); u.body.rotation.x += ((inAir ? 0 : m.dy * 1.0) - u.body.rotation.x) * Math.min(1, dt * 8); u.body.rotation.z = inAir ? 0 : Math.sin(G.t * 9 + m.hx) * 0.1; m.g.scale.setScalar(inAir ? 1.35 : 1.1);
     for (const pw of u.paws) { const sw = Math.sin(G.t * (inAir ? 9 : 16) + (pw.userData.s > 0 ? 0 : Math.PI)); pw.rotation.y = pw.userData.s * (0.55 + (inAir ? 0.2 : 0.55) * sw); pw.position.z = 0.2 + (inAir ? 0.03 : 0.07) * sw; }
-    if (!inAir) { const ti = Math.round(m.fy) * W + Math.round(m.fx); if (diggable(grid[ti])) { trail[ti] = 1; trailOn.add(ti); } }
+    if (!inAir) { const rx = Math.round(m.fx), ry = Math.round(m.fy), ti = ry * W + rx, bit = (dx, dy) => (dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 4 : dy > 0 ? 8 : 0);                       // a thin line of loosened earth along its way
+      if (diggable(grid[ti])) { tmask[ti] |= rx === m.cx && ry === m.cy ? bit(m.ax - m.cx, m.ay - m.cy) : bit(m.cx - m.ax, m.cy - m.ay); trail[ti] = 1; trailOn.add(ti); } }
     if (!inAir && Math.random() < dt * 8) dirt(wx(m.fx), wy(m.fy), 1, get(Math.round(m.fx), Math.round(m.fy)), 1);
     if (play && Math.hypot(m.fx - P.fx, m.fy - P.fy) < 6) hint('h_mole');
     if (play && m.flee <= 0 && P.stun <= 0 && P.state !== 'rope' && Math.hypot(m.fx - P.fx, m.fy - P.fy) < 0.6) { m.flee = 5; if (P.carry >= 0) { if (m.kind === 2) { const it = allItems.find((q) => q.kind === 'bone' && q.k === P.carry && q.held); P.carry = -1; mouth.visible = false; if (it) { it.held = false; it.m.visible = true; it.free = true; m.loot = it; m.lootT = 0; } hurt(5, T('moleRob'), 0.7); } else { drop(); hurt(8, T('moleHit'), 0.7); } } else hurt(8, T('ouch'), 0.5); }
