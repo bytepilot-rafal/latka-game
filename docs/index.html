@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261211-210209';
+  window.BUILD = '20261211-210330';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -8682,7 +8682,7 @@ const DUST = { cheese: [1.5, 1.2, 0.45, 0.7, 0.14, 0.5, 2, 0.8, 0.3], lava: [5, 
 const FX = { tint: [], deb: [], debK: 0, star: null, waves: [], dustT: 0, starT: 3, ringT: 0, splT: 0, marks: null, mark: [], mk: 0, markT: 0, side: 1, streak: null, st: [] };
 function buildFx() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#fff';      // left half: a paw; right half: two scratch lines
-  g.beginPath(); g.ellipse(32, 40, 13, 11, 0, 0, 6.3); g.fill(); for (const [x, y] of [[14, 24], [26, 14], [38, 14], [50, 24]]) { g.beginPath(); g.ellipse(x, y, 5, 6.5, 0, 0, 6.3); g.fill(); }
+  g.beginPath(); g.ellipse(32, 24, 13, 11, 0, 0, 6.3); g.fill(); for (const [x, y] of [[14, 40], [26, 50], [38, 50], [50, 40]]) { g.beginPath(); g.ellipse(x, y, 5, 6.5, 0, 0, 6.3); g.fill(); }
   const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(80, 0, 5, 64); g.fillRect(106, 0, 5, 64);
   const t = new THREE.CanvasTexture(c), N = 96, pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), uv = new Float32Array(N * 2), mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float aHalf;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = vMapUv.x * 0.5 + aHalf * 0.5;'); };
