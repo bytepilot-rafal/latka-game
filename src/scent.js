@@ -364,7 +364,7 @@ function buildGrass() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
   const mat = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), RU, { cloud: 0.3, cs: 0.006 }), base = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh) => { base(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime; uniform vec4 uBend[4];').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += aTip * 0.09 * vec2(sin(uTime * 1.9 + position.x * 0.7 + position.z * 0.5), cos(uTime * 1.4 + position.z * 0.6 - position.x * 0.3));\nfor (int i = 0; i < 4; i++) { vec2 dv = position.xz - uBend[i].xy; float l = length(dv), f = aTip * uBend[i].w * (1.0 - smoothstep(0.0, uBend[i].z, l)); transformed.xz += dv / max(l, 0.05) * f * 0.2; transformed.y -= f * 0.15; }'); sh.uniforms.uBend = benders; };
+  mat.onBeforeCompile = (sh) => { base(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime, uGust; uniform vec4 uBend[4];').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float gw = uGust * (0.55 + 0.45 * sin(uTime * 0.8 - position.x * 0.11 - position.z * 0.07)); transformed.xz += aTip * (0.09 + gw * 0.1) * vec2(sin(uTime * (1.9 + uGust * 2.0) + position.x * 0.7 + position.z * 0.5), cos(uTime * (1.4 + uGust * 1.6) + position.z * 0.6 - position.x * 0.3)) + aTip * gw * vec2(0.16, 0.07); transformed.y -= aTip * gw * 0.05; }\nfor (int i = 0; i < 4; i++) { vec2 dv = position.xz - uBend[i].xy; float l = length(dv), f = aTip * uBend[i].w * (1.0 - smoothstep(0.0, uBend[i].z, l)); transformed.xz += dv / max(l, 0.05) * f * 0.2; transformed.y -= f * 0.15; }'); sh.uniforms.uBend = benders; sh.uniforms.uGust = uGust; };
   mat.customProgramCacheKey = () => 'meadowblades';
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); noRefl.push(m);
 }
@@ -469,7 +469,7 @@ function buildMirror() {
 // ------------------------------------------------------------------ small life, wet things, soft shadows
 // Everything here is cheap: leaves and butterflies move entirely in their vertex shaders, paw prints and shadows are
 // flat decals, birds and frogs are a handful of meshes that only wake when Łatka comes near.
-const benders = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uWet = { value: 0 }, noRefl = [];   // who treads the grass down (x, z, radius, strength); how wet the ground is
+const benders = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uWet = { value: 0 }, uGust = { value: 0 }, noRefl = [];   // who treads the grass down (x, z, radius, strength); how wet the ground is
 const UP = new THREE.Vector3(0, 1, 0), slopeN = new THREE.Vector3();
 const slope = (x, z) => slopeN.set(H(x - 0.4, z) - H(x + 0.4, z), 0.8, H(x, z - 0.4) - H(x, z + 0.4)).normalize();
 const FOGV = 'uniform float uFogDensity; varying float vFog;', FOGF = 'uniform vec3 uFogColor; varying float vFog;', FOGC = '{ float fd = -mv.z; vFog = 1.0 - exp(-uFogDensity * uFogDensity * fd * fd); }';
@@ -769,6 +769,8 @@ function step(dt) {
   if (rain > 0) { if (Math.random() < dt * rain * 5) { const x = P.x + (Math.random() - 0.5) * 18; ripple(x, sZ(x) + (Math.random() - 0.5) * 9, 0.5); } let n = rain * 900 * dt; while (n > Math.random()) { n--; pAlpha.spawn(camera.position.x + (Math.random() - 0.5) * 26 + fx * 9, camera.position.y + 5 + Math.random() * 4, camera.position.z + (Math.random() - 0.5) * 26 + fz * 9, wind.x * 2, -17, wind.z * 2, 0.55, 0.1, 0.07, 0.8, 0.86, 0.95, 0.75, 0, 0); } }
   if (Math.random() < dt * 3 && !rain) { const a = Math.random() * 6.28, d = 4 + Math.random() * 16; pAdd.spawn(P.x + Math.cos(a) * d, P.y + 0.6 + Math.random() * 2, P.z + Math.sin(a) * d, wind.x * 0.5, 0.1, wind.z * 0.5, 4, 0.06, 0.03, 1.2, 1.1, 0.7, 0.5 * (1 - G.sniff), 0, 0); }   // pollen and midges in the sun
 
+  stepExtras(dt, play, cl, rain, win);
+
   // ---- rings, particles, camera, light
   for (const q of rings) if (q.t > 0) { q.t -= dt * 1.1; const e = 1 - q.t; q.m.scale.setScalar(0.3 + e * 3.4); q.m.material.opacity = Math.max(0, q.t) * 0.8; if (q.t <= 0) q.m.visible = false; }
   pAdd.update(dt); pAlpha.update(dt); nose.uniforms.uSniff.value = G.sniff; printU.uTime.value = G.t; printU.uSniff.value = G.sniff * fade; printU.uPos.value.set(P.x, P.y, P.z); printU.uRange.value = range;
@@ -790,11 +792,54 @@ function step(dt) {
   $('touch').classList.toggle('on', play);
 }
 
+// ------------------------------------------------------------------ reeds, dragonflies, wind, thunder, a rainbow
+let flies = [], rainbow = null, boltT = 6, flashK = 0; const tmpC = new THREE.Color();
+function buildExtras() {
+  // reeds and bulrushes along both banks of the stream; they lean with the gusts like the grass
+  const R = rng(77), pos = [], col = [], tip = [], nor = [], tri = (ax, ay, az, bx, by, bz, cx, cy, cz, c0, c1, t) => { pos.push(ax, ay, az, bx, by, bz, cx, cy, cz); col.push(...c0, ...c0, ...c1); tip.push(0, 0, t); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); };
+  for (let x = -98; x < 98; x += 0.55 + R() * 0.9) { const side = R() < 0.5 ? -1 : 1, z = sZ(x) + side * (2.1 + R() * 1.7), y = H(x, z); if (y < WATER_Y - 0.3 || y > WATER_Y + 0.55 || !clear(x, z)) continue; const base = Math.max(y, WATER_Y - 0.05);
+    for (let j = 0; j < 7; j++) { const a = R() * 6.28, h = 0.6 + R() * 0.9, w = 0.035, bx = x + (R() - 0.5) * 0.7, bz = z + (R() - 0.5) * 0.7, c = Math.cos(a) * w, sn = Math.sin(a) * w, k = 0.7 + R() * 0.5; tri(bx - c, base, bz - sn, bx + c, base, bz + sn, bx + (R() - 0.5) * 0.3, base + h, bz + (R() - 0.5) * 0.3, [0.13 * k, 0.27 * k, 0.08 * k], [0.3 * k, 0.48 * k, 0.14 * k], 1); }
+    if (R() < 0.6) { const bx = x + (R() - 0.5) * 0.5, bz = z + (R() - 0.5) * 0.5, h = 1.1 + R() * 0.5, lx = (R() - 0.5) * 0.12; for (const [dx, dz] of [[0.02, 0], [0, 0.02]]) { tri(bx - dx, base, bz - dz, bx + dx, base, bz + dz, bx + lx, base + h, bz, [0.2, 0.3, 0.1], [0.3, 0.36, 0.14], 1); }
+      for (const [dx, dz] of [[0.045, 0], [0, 0.045]]) { const y0 = base + h * 0.78, y1 = base + h * 1.02, c = [0.3, 0.16, 0.07]; tri(bx + lx * 0.8 - dx, y0, bz - dz, bx + lx * 0.8 + dx, y0, bz + dz, bx + lx - dx, y1, bz - dz, c, c, 1); pos.length -= 0; tri(bx + lx * 0.8 + dx, y0, bz + dz, bx + lx + dx, y1, bz + dz, bx + lx - dx, y1, bz - dz, c, c, 1); } } }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
+    const mat = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), RU, { cloud: 0.3, cs: 0.006 }), base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh) => { base(sh); sh.uniforms.uGust = uGust; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip; uniform float uTime, uGust;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float gw = uGust * (0.55 + 0.45 * sin(uTime * 0.8 - position.x * 0.11 - position.z * 0.07)); transformed.xz += aTip * (0.07 + gw * 0.12) * vec2(sin(uTime * 1.3 + position.x * 0.5), cos(uTime * 1.1 + position.z * 0.4)) + aTip * gw * vec2(0.3, 0.12); }'); };
+    mat.customProgramCacheKey = () => 'reeds'; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); }
+  // dragonflies darting over the water
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x1fa8c8, roughness: 0.25, metalness: 0.6, emissive: 0x0a4a5a }), wingM = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 10; i++) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.006, 0.2, 5).rotateX(Math.PI / 2), bodyM), hd = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), bodyM); hd.position.z = 0.11; g.add(b, hd);
+    const wings = [0.04, -0.01].map((z) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.05).rotateX(-Math.PI / 2), wingM); w.position.set(0, 0.012, z); g.add(w); return w; });
+    g.scale.setScalar(1.5); scene.add(g); noRefl.push(g); flies.push({ g, wings, off: (i - 4.5) * 7 + R() * 4, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, t: 0, init: false }); }
+  // a rainbow for the happy ending
+  rainbow = new THREE.Mesh(new THREE.RingGeometry(150, 172, 64, 1, 0, Math.PI), new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; varying vec2 vP; void main(){ float r = (length(vP) - 150.0) / 22.0, h = (1.0 - r) * 0.78; vec3 c = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+      float a = smoothstep(0.0, 0.25, r) * smoothstep(1.0, 0.75, r) * smoothstep(0.0, 45.0, vP.y); gl_FragColor = vec4(c * a * uK * 0.42, 1.0); }` })); rainbow.renderOrder = 5; rainbow.frustumCulled = false; rainbow.visible = false; scene.add(rainbow); noRefl.push(rainbow);
+}
+function stepExtras(dt, play, cl, rain, win) {
+  // the wind rises as the clouds close in
+  uGust.value += (sm(0.3, 0.95, cl) * (G.mode === 'title' ? 0 : 1) - uGust.value) * Math.min(1, dt * 0.5);
+  // dragonflies keep to the stretch of stream near Łatka and hide when it rains
+  const show = rain < 0.05 && G.sniff < 0.5;
+  for (const f of flies) { f.g.visible = show; if (!show) continue; f.t -= dt;
+    if (f.t <= 0 || !f.init || Math.abs(f.x - P.x) > 40) { const x = P.x + ((((f.off + G.t * 0.3) % 70) + 70) % 70) - 35 + (Math.random() - 0.5) * 3; f.tx = clamp(x, -96, 96); f.tz = sZ(f.tx) + (Math.random() - 0.5) * 4; f.ty = WATER_Y + 0.3 + Math.random() * 0.9; f.t = 0.5 + Math.random() * 1.6; if (!f.init || Math.abs(f.x - P.x) > 40) { f.x = f.tx; f.y = f.ty; f.z = f.tz; f.init = true; } }
+    const k = Math.min(1, dt * 5), dx = f.tx - f.x, dz = f.tz - f.z; f.x += dx * k; f.y += (f.ty - f.y) * k; f.z += dz * k; f.g.position.set(f.x, Math.max(f.y, H(f.x, f.z) + 0.25) + Math.sin(G.t * 7 + f.off) * 0.02, f.z); if (Math.hypot(dx, dz) > 0.15) f.g.rotation.y = Math.atan2(dx, dz);
+    const fl = Math.sin(G.t * 70 + f.off) * 0.5; f.wings[0].rotation.z = fl; f.wings[1].rotation.z = -fl; }
+  // morning mist lying on the stream while the sun is still out
+  if (cl < 0.6 && G.mode !== 'title' && Math.abs(P.z - sZ(P.x)) < 34 && Math.random() < dt * 5 * (1 - cl)) { const x = P.x + (Math.random() - 0.5) * 50; pAlpha.spawn(x, WATER_Y + 0.35, sZ(x) + (Math.random() - 0.5) * 5, wind.x * 0.25, 0.02, wind.z * 0.25, 7, 2.5, 5.5, 0.86, 0.9, 0.95, 0.07 * (1 - G.sniff), 0, 0); }
+  // thunder and lightning once the rain is near
+  if ((rain > 0.12 && play) || G.mode === 'lose') { boltT -= dt * (0.6 + rain); if (boltT <= 0) { boltT = 5 + Math.random() * 8; flashK = 1; if (audio.on) { const d = 0.4 + Math.random() * 1.3; audio.burst(75, 0.6, 2.2, 0.5, 'lowpass', d); audio.burst(140, 0.8, 0.9, 0.28, 'lowpass', d + 0.05, 0.5); } } }
+  if (flashK > 0) { flashK = Math.max(0, flashK - dt * 2.6); const b = flashK * flashK * (0.55 + 0.45 * Math.sin(G.t * 55)) * (1 - G.sniff * 0.8); hemi.intensity += b * 2.6; renderer.toneMappingExposure += b * 0.3; clouds.material.uniforms.uDim.value += b * 1.3; overcast.material.color.lerp(tmpC.setRGB(0.9, 0.93, 1), b * 0.6); }
+  // the rainbow comes out when Staś is found
+  const rk = rainbow.material.uniforms.uK; rk.value += ((win ? 1 : 0) - rk.value) * Math.min(1, dt * 0.8); rainbow.visible = rk.value > 0.01;
+  if (rainbow.visible) { rainbow.position.set(camera.position.x - 30, -18, camera.position.z - 300); }
+}
+
 // ------------------------------------------------------------------ boot
 let last = 0, fpsAcc = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000 || 0.016)); last = now;
   if (document.hidden) return;
   step(dt); draw();
   fpsAcc += dt; fpsN++; if (fpsAcc > 2.5) { if (fpsAcc / fpsN > 0.03 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio * 0.85); resize(); } fpsAcc = 0; fpsN = 0; }
@@ -809,7 +854,7 @@ async function boot() {
   sun = new THREE.DirectionalLight(0xfff0d8, 2.7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.07; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xbcd8ff, 0x55683a, 0.3); scene.add(hemi);
-  laySmells(); buildWorld(); buildGrass(); buildPrints();
+  laySmells(); buildWorld(); buildGrass(); buildPrints(); buildExtras();
   clouds = new THREE.Mesh(new THREE.SphereGeometry(370, 32, 12, 0, 6.283, 0, 1.6), new THREE.ShaderMaterial({ uniforms: { uCloud: RU.uCloud, uTime: RU.uTime, uCover: { value: 0.4 }, uDim: { value: 1 } }, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D uCloud; uniform float uTime, uCover, uDim; varying vec3 vP;
