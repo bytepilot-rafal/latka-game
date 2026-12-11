@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261211-204415';
+  window.BUILD = '20261211-210209';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -8753,14 +8753,19 @@ function buildSky() {
     sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(3, 2.8, 2.4), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sunGlow.scale.setScalar(1700); sunGlow.position.copy(SUN).multiplyScalar(5600); sunGlow.renderOrder = -3; skyG.add(sunGlow);
   }
   { // home: the Earth, far off and enormous
-    const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const lo = x / W * 6.2832, la = (y / H - 0.5) * 3.1416, cl = Math.cos(la), nx = cl * Math.cos(lo), ny = Math.sin(la), nz = cl * Math.sin(lo);
-      const f = n3(nx * 1.5, ny * 1.5, nz * 1.5, 4, 301), land = sm(0.52, 0.56, f), cloud = sm(0.55, 0.7, n3(nx * 3, ny * 3 + 4, nz * 3, 4, 322)), ice = sm(0.8, 0.92, Math.abs(ny));
-      let R = lerp(20, lerp(70, 150, sm(0.56, 0.7, f)), land), Gc = lerp(74, lerp(130, 126, sm(0.56, 0.7, f)), land), B = lerp(150, 60, land);
-      R = lerp(R, 245, Math.max(cloud * 0.85, ice)); Gc = lerp(Gc, 248, Math.max(cloud * 0.85, ice)); B = lerp(B, 252, Math.max(cloud * 0.85, ice));
-      const i = (y * W + x) * 4; d[i] = R; d[i + 1] = Gc; d[i + 2] = B; d[i + 3] = 255; }
-    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    earth = new THREE.Mesh(new THREE.SphereGeometry(520, 64, 40), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, fog: false })); earth.position.set(-1500, -700, -2400); scene.add(earth);
+    const W = HQ && !isTouch ? 2048 : 1024, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+    for (let y = 0; y < H; y++) { const la = (y / H - 0.5) * 3.1416, cl = Math.cos(la), ny = Math.sin(la); for (let x = 0; x < W; x++) { const lo = x / W * 6.2832, nx = cl * Math.cos(lo), nz = cl * Math.sin(lo);
+      // continents with ragged coasts, shelf seas, forest, steppe, desert and snowy ranges; then weather on top
+      const f = n3(nx * 2.1, ny * 2.1, nz * 2.1, 7, 301), land = sm(0.5, 0.508, f), hgt = sm(0.508, 0.68, f), dry = n3(nx * 4 + 9, ny * 4, nz * 4, 4, 340), al = Math.abs(ny), fine = n3(nx * 14, ny * 14, nz * 14, 3, 355);
+      const wx = n3(nx * 2.2 + 3, ny * 2.2, nz * 2.2, 3, 318) - 0.5, cloud = sm(0.535, 0.68, n3(nx * 3.4 + wx * 2.4, ny * 5 + 4, nz * 3.4 - wx * 2.4, 6, 322)) * (0.75 + 0.5 * fine), ice = Math.max(sm(0.8, 0.86, al + (fine - 0.5) * 0.12), land * sm(0.66, 0.76, al + hgt * 0.12));
+      const sea = sm(0.4, 0.5, f); let R = lerp(8, 34, sea * sea), Gc = lerp(38, 112, sea * sea), B = lerp(104, 168, sea * sea);
+      if (land > 0) { const arid = sm(0.5, 0.62, dry) * sm(0.55, 0.2, Math.abs(al - 0.34)), k = 0.82 + fine * 0.36; let r = lerp(46, 92, hgt) * k, gg = lerp(104, 112, hgt) * k, bb = lerp(40, 58, hgt) * k;
+        r = lerp(r, 196, arid); gg = lerp(gg, 164, arid); bb = lerp(bb, 104, arid); const rock = sm(0.6, 0.85, hgt + (fine - 0.5) * 0.3); r = lerp(r, 128, rock); gg = lerp(gg, 116, rock); bb = lerp(bb, 104, rock); const snow = sm(0.86, 0.96, hgt + al * 0.2); r = lerp(r, 240, snow); gg = lerp(gg, 242, snow); bb = lerp(bb, 246, snow);
+        R = lerp(R, r, land); Gc = lerp(Gc, gg, land); B = lerp(B, bb, land); }
+      const w = Math.max(Math.min(1, cloud) * 0.9, ice); R = lerp(R, 246, w); Gc = lerp(Gc, 248, w); B = lerp(B, 252, w);
+      const i = (y * W + x) * 4; d[i] = R; d[i + 1] = Gc; d[i + 2] = B; d[i + 3] = 255; } }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping;
+    earth = new THREE.Mesh(new THREE.SphereGeometry(520, 96, 64), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, fog: false })); earth.position.set(-1500, -700, -2400); scene.add(earth);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(560, 48, 32), haloMat(0x5aa8ff, 0.8, 0.36)); earth.add(halo);
   }
   { // and a ringed giant on the other side of the sky
