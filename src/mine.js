@@ -13,7 +13,7 @@ import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
 import { record, starCount } from './records.js';
 import { TILT, askTilt } from './tilt.js';
-import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
+import { makeUniforms, patchMat, daySky, plantTrees, chunkScene, hideFar } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -70,7 +70,9 @@ if (HQ) {                                                    // lanterns, crysta
   composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.9; c.rgb *= v * v; gl_FragColor = vec4(max(c.rgb, 0.0), 1.0); }' }));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+let pieces = [];
+// what the dust of the mine has swallowed (less than a thousandth shows through) is not drawn; nor is the sun's shadow while there is no sun
+const draw = () => { if (scene.fog) hideFar(pieces, camera, 2.7 / scene.fog.density); if (sun) sun.shadow.autoUpdate = sun.intensity > 0.01; if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -597,7 +599,7 @@ function step(dt) {
   const day = sm(END - 70, END + 4, G.s) * (win ? 1 : 1), cav = sm(4, 12, caveR(G.s));
   { G.glowT = (G.glowT || 0) - dt; if (G.glowT <= 0) { G.glowT = 0.25; const cs = G.s + 9; G.near = glow.filter((q) => Math.abs(-q.z - cs) < 42 && !(q.boost && q.boost.got)).sort((p2, q) => Math.abs(-p2.z - cs) - Math.abs(-q.z - cs)).slice(0, 5); }
     const near = G.near || [];
-    glowL.forEach((l) => { const q = l.userData.q, keep = q && near.includes(q), want = keep ? (q.lamp ? 26 * (G.flick || 1) : 150) * (1 - day) : 0; l.intensity += (want - l.intensity) * Math.min(1, dt * (keep ? 2.2 : 3.5));
+    glowL.forEach((l) => { const q = l.userData.q, keep = q && near.includes(q), want = keep ? (q.lamp ? 26 * (G.flick || 1) : 150) * Math.max(0, 1 - day) : 0; l.intensity += (want - l.intensity) * Math.min(1, dt * (keep ? 2.2 : 3.5));
       if (!keep && l.intensity < 0.6) { const free = near.find((c2) => !glowL.some((o) => o.userData.q === c2)); l.userData.q = free || null; l.intensity = 0; if (free) { l.position.set(free.x, free.y, free.z); l.color.setRGB(free.c[0] / 4, free.c[1] / 4, free.c[2] / 4); } } }); }
   hemi.intensity = lerp(lerp(0.32, 1.25, cav), 0.9, day); hemi.color.setRGB(lerp(lerp(0.55, 0.5, cav), 0.75, day), lerp(lerp(0.52, 0.62, cav), 0.86, day), lerp(lerp(0.5, 0.85, cav), 1, day)); sun.intensity = 3 * day; scene.environmentIntensity = lerp(0.1, 0.5, day);
   scene.fog.color.setRGB(lerp(lerp(0.04, 0.03, cav), 0.72, day), lerp(lerp(0.03, 0.05, cav), 0.84, day), lerp(lerp(0.02, 0.08, cav), 0.94, day)); scene.fog.density = lerp(lerp(0.034, 0.011, cav), 0.004, day); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = scene.fog.density;
@@ -643,6 +645,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildMine(); buildCart();
+  pieces = chunkScene(scene, { size: 40, min: 2500, skip: [boneMesh] });   // 1.6 km of tunnels in 40 m stretches: only those in sight are drawn
   dog = buildDog(tex, {}); cat = buildCat({ scale: 1.15 }); if (HQ) { addFur(dog.root, DOG_FUR); addFur(cat.root, CAT_FUR); }
   for (let i = 0; i < 3; i++) { const d = buildDog(tex, { scale: 0.43, head: 1.3, leg: 0.8, ear: 1.15, snout: 0.72 }); scene.add(d.root); puppies.push({ d, x: 0, s: 0 }); }
   pAdd = new Particles(600, true); pAlpha = new Particles(700, false); scene.add(pAdd.mesh, pAlpha.mesh);
@@ -660,7 +663,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__mine = { G, obs, items, input, swings, tubs, audio, step, startGame, reset, toTitle, jump, renderer, scene, camera, cx, trackY, caveR, curveAt, FORKS, CAV, END, COL0,
+  window.__mine = { draw, get pieces() { return pieces; }, G, obs, items, input, swings, tubs, audio, step, startGame, reset, toTitle, jump, renderer, scene, camera, cx, trackY, caveR, curveAt, FORKS, CAV, END, COL0,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, s: +G.s.toFixed(0), v: +G.v.toFixed(1), br: G.br, tilt: +G.tilt.toFixed(2), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);

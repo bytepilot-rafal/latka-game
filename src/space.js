@@ -84,7 +84,10 @@ if (HQ) {                                                    // cells, pads, lav
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.7, 1.0));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+// far planets: the plain ball, and no blades of grass or pebbles (at that distance they are less than a pixel)
+const draw = () => { for (const pl of PL) { if (!pl.low) continue; const far = camera.position.distanceTo(pl.c) > pl.R * 4 + 22; pl.mesh.visible = !far; pl.low.visible = far; if (pl.tufts) pl.tufts.visible = !far; }
+  if (rocks.meshes) { const ab = tmpV.copy(J1).sub(J0), t = Math.min(1, Math.max(0, tmpV2.copy(camera.position).sub(J0).dot(ab) / ab.lengthSq())), far = P.mode !== 'jet' && tmpV2.copy(J0).addScaledVector(ab, t).distanceTo(camera.position) > 190; for (const m of rocks.meshes) m.geometry = far ? m.userData.lo : m.userData.hi; }
+  if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -268,7 +271,7 @@ function buildWater(i) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const m = new THREE.Mesh(g, mat); m.position.copy(pl.c); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); pl.water = m;
+  const m = new THREE.Mesh(g, mat); m.position.copy(pl.c); m.renderOrder = 1; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), pl.R + 1); scene.add(m); pl.water = m;
 }
 function cloudTex(seed) {
   const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
@@ -286,7 +289,7 @@ function litter(i, keep) {
     sh.vertexShader = 'uniform vec3 uDog;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mvPosition = instanceMatrix * mvPosition;\n#endif\n vec4 wpG = modelMatrix * mvPosition; vec3 ddG = wpG.xyz - uDog; float llG = length(ddG); wpG.xyz += ddG / max(llG, 0.001) * (1.0 - smoothstep(0.12, 0.85, llG)) * 0.3 * clamp(position.y * 3.5, 0.0, 1.0);\n mvPosition = viewMatrix * wpG; gl_Position = projectionMatrix * mvPosition;'); };
   const m = new THREE.InstancedMesh(geo, mat, n); m.receiveShadow = true; let q = 0;
   for (let t = 0; q < n && t < n * 4; t++) { const d = randDir(r); if (!dry(d) || (green && RF.r < 0.4) || keep.some((a) => a.dot(d) > cm)) continue; surf(i, d, -0.02, dummy.position); orient(d, r() * 6.28, dummy.quaternion); dummy.scale.setScalar(green ? 0.38 + r() * 0.5 : 0.5 + r() * 1.6); dummy.updateMatrix(); m.setMatrixAt(q++, dummy.matrix); }      // no grass in the water, nor on the wet sand beside it
-  m.count = q; dummy.scale.setScalar(1); scene.add(m);
+  m.count = q; dummy.scale.setScalar(1); scene.add(m); pl.tufts = m;
 }
 // marks she leaves: rings spreading on the ponds, paw prints and long scratches on the ice
 // what her paws leave on each kind of ground: prints (colour of the mark), and what they kick up (colour, life, size from and to, how many, how high, how solid)
@@ -334,7 +337,11 @@ function planetGeo(i) {
     let ax = x + tx * e, ay = y, az = z + tz * e, l = Math.hypot(ax, ay, az); const g1 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
     ax = x + ux * e; ay = y + uy * e; az = z + uz * e; l = Math.hypot(ax, ay, az); const g2 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
     const mx = x - tx * g1 - ux * g2, my = y - uy * g2, mz = z - tz * g1 - uz * g2, ml = Math.hypot(mx, my, mz); nor.setXYZ(k, mx / ml, my / ml, mz / ml); pos.setXYZ(k, x * (R + h), y * (R + h), z * (R + h)); }
-  g.computeBoundingSphere(); return g;
+  g.computeBoundingSphere();
+  // a plainer copy for when the planet is far off: every fourth vertex of the same grid, one sixteenth of the triangles
+  const sh2 = sw * 0.58 | 0, W = sw + 1, rows = [], idx = []; for (let y = 0; y < sh2; y += 4) rows.push(y); rows.push(sh2);
+  for (let q = 0; q + 1 < rows.length; q++) for (let x = 0; x < sw; x += 4) { const a = rows[q] * W + x + 4, b = rows[q] * W + x, c = rows[q + 1] * W + x, d = rows[q + 1] * W + x + 4; idx.push(a, b, d, b, c, d); }
+  const low = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) low.setAttribute(k, g.attributes[k]); low.setIndex(idx); low.boundingSphere = g.boundingSphere.clone(); g.userData.low = low; return g;
 }
 
 
@@ -430,7 +437,7 @@ function buildPlanets() {
         if (pl.kind === 'lava') {       // the lava in the grooves creeps along: bright swells travel down it, and it breathes
           sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float lf = sin(dot(vOP, vec3(1.3, 0.7, -0.9)) * 1.5 - uTime * 1.3 + 1.6 * sin(dot(vOP, vec3(-0.6, 1.1, 0.8)) * 2.1 + uTime * 0.5)), lg = sin(dot(vOP, vec3(0.4, -1.2, 1.0)) * 5.0 - uTime * 2.2); totalEmissiveRadiance *= 0.5 + 0.55 * (lf * 0.5 + 0.5) + 0.22 * (lg * 0.5 + 0.5); totalEmissiveRadiance.g *= 0.8 + 0.5 * (lf * 0.5 + 0.5);'); } };      // the same grain in the colour, so the ground is not a blur under her paws
       if (t.emissiveMap) { mat.emissiveMap = t.emissiveMap; mat.emissive = new THREE.Color(pl.kind === 'lava' ? 0xffffff : 0x9a9a9a); mat.emissiveIntensity = pl.kind === 'lava' ? 2.6 : 1.3; }
-      const m = new THREE.Mesh(planetGeo(i), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m; }
+      const m = new THREE.Mesh(planetGeo(i), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m; pl.low = new THREE.Mesh(m.geometry.userData.low, mat); pl.low.position.copy(pl.c); pl.low.receiveShadow = true; pl.low.visible = false; scene.add(pl.low); }
     if (pl.kind === 'grass' || pl.kind === 'home') { pl.clouds = new THREE.Mesh(new THREE.SphereGeometry(pl.R + 5.5, 48, 32), new THREE.MeshStandardMaterial({ map: cloudTex(90 + i), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1, color: pl.kind === 'home' ? 0xffeef6 : 0xffffff })); pl.clouds.position.copy(pl.c); pl.clouds.renderOrder = 1; scene.add(pl.clouds); }      // a thin layer of cloud, drifting
     litter(i, keep); if (pl.kind === 'grass' || pl.kind === 'home') buildWater(i);
     // power cells: three to a set (the twins share theirs: one on the first, two on the second)
@@ -510,7 +517,7 @@ function buildPlanets() {
       tgm.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tgm.computeVertexNormals(); const tt = rt.clone(); tt.repeat.set(9, 3); tt.needsUpdate = true;
       const tm = new THREE.Mesh(tgm, new THREE.MeshStandardMaterial({ map: tt, bumpMap: tt, bumpScale: 5, vertexColors: true, roughness: 0.96 })); tm.position.copy(TUN.c); tm.quaternion.copy(TUN.q); tm.castShadow = tm.receiveShadow = true; scene.add(tm); TUN.m = tm;
       const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 4, 5) }); for (const z of [-8.5, 8.5]) for (let k = 0; k < 10; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lm); l.position.set(Math.cos(k * 0.628) * 6.7, Math.sin(k * 0.628) * 6.7, z); tm.add(l); } }
-    const N = 110, meshes = [11, 23, 37, 51].map((sd) => { const m = new THREE.InstancedMesh(asteroidGeo(sd), rmat, N); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); let n = 0;
+    const N = 110, meshes = [11, 23, 37, 51].map((sd) => { const m = new THREE.InstancedMesh(asteroidGeo(sd), rmat, N); m.userData.hi = m.geometry; m.userData.lo = asteroidGeo(sd, 2); m.castShadow = true; m.receiveShadow = true; m.count = 0; scene.add(m); return m; }); let n = 0;
     for (let tries = 0; n < N && tries < 5000; tries++) { const u = 0.04 + r() * 0.9, big = r() < 0.12, rad = big ? 6 + r() * 7 : 1.3 + r() * 2.8, a = r() * 6.28, off = (big ? 34 : 6) + r() * (big ? 40 : 46), p = V().copy(J0).lerp(J1, u).addScaledVector(JE1, Math.cos(a) * off).addScaledVector(JE2, Math.sin(a) * off);
       let ok = true; for (let q = -3; q <= 3 && ok; q++) if (jetPath(u + q * 0.012, tmpV).distanceTo(p) < rad + 7.5) ok = false; if (!ok || p.distanceTo(TUN.c) < rad + 24 || rocks.some((o) => o.p.distanceTo(p) < o.r + rad + 2)) continue;
       rocks.push({ p, p0: p.clone(), mv: !big && r() < 0.4 ? { ax: randDir(r), amp: 3 + r() * 4, w: 0.5 + r() * 0.6, ph: r() * 6.28 } : null, r: rad * 0.95, ax: randDir(r), w: (r() - 0.5) * 0.5, a: r() * 6, s: rad, g: n % 4, k: meshes[n % 4].count++ }); n++; }
@@ -758,8 +765,8 @@ function rockTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
 }
 // one asteroid: a lumpy, lopsided body with a few real craters knocked into it (four different ones are made)
-function asteroidGeo(seed) {
-  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, 7), pos = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(pos.count * 3), S = [0.85 + r() * 0.4, 0.62 + r() * 0.3, 0.8 + r() * 0.35], cr = []; let bowl = 0;
+function asteroidGeo(seed, detail = 7) {
+  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, detail), pos = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(pos.count * 3), S = [0.85 + r() * 0.4, 0.62 + r() * 0.3, 0.8 + r() * 0.35], cr = []; let bowl = 0;
   for (let k = 0; k < 6; k++) { const a = 0.22 + r() * 0.36; cr.push({ d: randDir(r), a, co: Math.cos(a * 1.5), dep: a * (0.35 + r() * 0.25) }); }
   const f = (x, y, z) => { let h = 1 + (n3(x * 1.15, y * 1.15, z * 1.15, 3, seed) - 0.5) * 2.3 + (n3(x * 3.3, y * 3.3, z * 3.3, 3, seed + 3) - 0.5) * 0.6; bowl = 0; for (const c of cr) { const dt = x * c.d.x + y * c.d.y + z * c.d.z; if (dt < c.co) continue; const t = Math.acos(Math.min(1, dt)) / c.a, b = 1 - sm(0.3, 1, t); h += c.dep * (0.3 * Math.exp(-(((t - 1.05) / 0.18) ** 2)) - b); if (b > bowl) bowl = b; } return Math.max(0.35, h); };
   const P3 = (x, y, z, o) => { const l = Math.hypot(x, y, z), h = f(x / l, y / l, z / l); return o.set(x / l * h * S[0], y / l * h * S[1], z / l * h * S[2]); }, a = V(), b = V(), c = V(), e = 0.02;
@@ -1314,8 +1321,8 @@ function step(dt) {
       l.t -= dt; if (l.t <= 0) { l.t = 1.6 + Math.random() * 2.6; tmpV3.copy(perp(d)).applyAxisAngle(d, Math.random() * 6.28).multiplyScalar(Math.random() * 1.1).add(c);      // and now and then it spits
         for (let k = 0; k < 14; k++) { tmpV.copy(perp(d)).applyAxisAngle(d, Math.random() * 6.28).multiplyScalar(0.6 + Math.random() * 1.6).addScaledVector(d, 3 + Math.random() * 4); pAdd.spawn(tmpV3.x, tmpV3.y, tmpV3.z, tmpV.x, tmpV.y, tmpV.z, 0.6 + Math.random() * 0.5, 0.3, 0.05, 4, 1.5, 0.25, 1, 0, 1.4); }
         if (audio.on && P.cur === 5 && c.distanceTo(P.p) < 9) audio.burst(160 + Math.random() * 80, 1, 0.22, 0.12, 'lowpass'); } } }
-  { let k = 0; const sp = G.t * 2.2; for (const b of bones) { if (b.got) dummy.scale.setScalar(0.0001); else { dummy.scale.setScalar(b.jet ? 2.2 : 1.25); dummy.position.copy(b.p); orient(b.n, sp + k * 0.7, dummy.quaternion); } dummy.updateMatrix(); boneMesh.setMatrixAt(k++, dummy.matrix); } boneMesh.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
-  if (P.mode === 'jet' || P.mode === 'fly' || G.t < 0.1) { let k = 0; TUN.m.quaternion.copy(TUN.q).multiply(tmpQ.setFromAxisAngle(ZA, G.t * 0.05)); for (const o of rocks) { o.a += o.w * dt; if (o.mv) o.p.copy(o.p0).addScaledVector(o.mv.ax, Math.sin(G.t * o.mv.w + o.mv.ph) * o.mv.amp); dummy.position.copy(o.p); dummy.quaternion.setFromAxisAngle(o.ax, o.a); dummy.scale.setScalar(o.s); dummy.updateMatrix(); rocks.meshes[o.g].setMatrixAt(o.k, dummy.matrix); } for (const m of rocks.meshes) m.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
+  { let k = 0; const sp = G.t * 2.2; let n = 0; for (const b of bones) { const i = k++; if (b.got || b.p.distanceToSquared(camera.position) > 14400) continue; dummy.scale.setScalar(b.jet ? 2.2 : 1.25); dummy.position.copy(b.p); orient(b.n, sp + i * 0.7, dummy.quaternion); dummy.updateMatrix(); boneMesh.setMatrixAt(n++, dummy.matrix); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
+  if (P.mode === 'jet' || P.mode === 'fly' || G.t < 0.1) { let k = 0; TUN.m.quaternion.copy(TUN.q).multiply(tmpQ.setFromAxisAngle(ZA, G.t * 0.05)); for (const o of rocks) { o.a += o.w * dt; if (o.mv) o.p.copy(o.p0).addScaledVector(o.mv.ax, Math.sin(G.t * o.mv.w + o.mv.ph) * o.mv.amp); dummy.position.copy(o.p); dummy.quaternion.setFromAxisAngle(o.ax, o.a); dummy.scale.setScalar(o.s); dummy.updateMatrix(); rocks.meshes[o.g].setMatrixAt(o.k, dummy.matrix); } for (const m of rocks.meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.castShadow = P.mode === 'jet'; } dummy.scale.setScalar(1); }   // their shadows matter only while she flies among them
   earth.rotation.y += dt * 0.03; giant.rotateY(dt * 0.035); stepPretty(dt, G.mode === 'play');
   // ---- Łatka herself
   const up = P.up, z = tmpV.copy(P.h); if (P.mode === 'walk') z.addScaledVector(up, -z.dot(up)).normalize(); const yy = camY.copy(up); if (P.mode === 'fly') { yy.addScaledVector(z, -up.dot(z)); if (yy.lengthSq() < 0.04) yy.copy(camUp).addScaledVector(z, -camUp.dot(z)); if (yy.lengthSq() < 1e-4) yy.copy(perp(z)); yy.normalize(); }      // flying straight down at a planet, 'up' is whatever it was a moment ago
@@ -1430,7 +1437,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__space = { skipPlanet, CHUTES, chuteAt, get MC() { return MC; }, get stas() { return stas; }, cat: () => cat, finish, SW, GEY, SHR, LAND, perp, COM, rings, crystals, rockHit, bark, FX, G, P, PL, golds, shields, TUN, CATH, setBoard, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
+  window.__space = { draw, skipPlanet, CHUTES, chuteAt, get MC() { return MC; }, get stas() { return stas; }, cat: () => cat, finish, SW, GEY, SHR, LAND, perp, COM, rings, crystals, rockHit, bark, FX, G, P, PL, golds, shields, TUN, CATH, setBoard, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, pm: P.mode, cur: P.cur, lives: G.lives, bones: G.bones, cells: cells.filter((c) => c.got).length, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);

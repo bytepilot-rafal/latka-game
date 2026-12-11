@@ -111,3 +111,17 @@ export function chunk(mesh, size = 48) {
   }
   if (par) par.remove(mesh); return out;
 }
+// The pieces come back, so a level can also hide those lost in its fog (hideFar).
+// chunk() for every big still mesh that sits straight in the scene and spans more than `span` metres; `skip` lists those that move or change
+export function chunkScene(scene, { size = 48, min = 6000, span = 150, skip = [] } = {}) {
+  const M = new THREE.Matrix4(), out = [];
+  for (const o of [...scene.children]) { if (!o.isMesh || skip.includes(o) || o.material.transparent || !o.material.isMeshStandardMaterial || o.isSkinnedMesh) continue; const ge = o.geometry; let t = (ge.index ? ge.index.count : ge.attributes.position.count) / 3, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    if (o.isInstancedMesh) { t *= o.count; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); const e = M.elements; x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); } } else { ge.computeBoundingBox(); const b = ge.boundingBox; x0 = b.min.x; x1 = b.max.x; z0 = b.min.z; z1 = b.max.z; }
+    if (t >= min && Math.max(x1 - x0, z1 - z0) > span) out.push(...chunk(o, size)); }
+  return out;
+}
+export function hideFar(pieces, camera, dist) { const p = camera.position; for (const m of pieces) { const c = m.boundingSphere || m.geometry.boundingSphere; m.visible = Math.hypot(c.center.x - p.x, c.center.z - p.z) - c.radius < dist; } }
+// the same for whole figures (groups standing straight in the scene): those beyond `dist` move to a layer no camera draws.
+// Their `visible` is left alone, so whatever the level itself shows and hides stays as it was.
+export function hideFarGroups(groups, camera, dist) { const p = camera.position; for (const g of groups) { const far = Math.hypot(g.position.x - p.x, g.position.z - p.z) > dist; if (far !== !!g.userData.far) { g.userData.far = far; g.traverse((o) => o.layers.set(far ? 31 : 0)); } } }
+export const bigGroups = (scene, min = 6) => scene.children.filter((g) => { if (!g.isGroup) return false; let n = 0; g.traverse((o) => { if (o.isMesh) n++; }); return n >= min; });

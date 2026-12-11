@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261211-192753';
+  window.BUILD = '20261211-202723';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -1340,6 +1340,20 @@ export function chunk(mesh, size = 48) {
   }
   if (par) par.remove(mesh); return out;
 }
+// The pieces come back, so a level can also hide those lost in its fog (hideFar).
+// chunk() for every big still mesh that sits straight in the scene and spans more than `span` metres; `skip` lists those that move or change
+export function chunkScene(scene, { size = 48, min = 6000, span = 150, skip = [] } = {}) {
+  const M = new THREE.Matrix4(), out = [];
+  for (const o of [...scene.children]) { if (!o.isMesh || skip.includes(o) || o.material.transparent || !o.material.isMeshStandardMaterial || o.isSkinnedMesh) continue; const ge = o.geometry; let t = (ge.index ? ge.index.count : ge.attributes.position.count) / 3, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    if (o.isInstancedMesh) { t *= o.count; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); const e = M.elements; x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]); } } else { ge.computeBoundingBox(); const b = ge.boundingBox; x0 = b.min.x; x1 = b.max.x; z0 = b.min.z; z1 = b.max.z; }
+    if (t >= min && Math.max(x1 - x0, z1 - z0) > span) out.push(...chunk(o, size)); }
+  return out;
+}
+export function hideFar(pieces, camera, dist) { const p = camera.position; for (const m of pieces) { const c = m.boundingSphere || m.geometry.boundingSphere; m.visible = Math.hypot(c.center.x - p.x, c.center.z - p.z) - c.radius < dist; } }
+// the same for whole figures (groups standing straight in the scene): those beyond `dist` move to a layer no camera draws.
+// Their `visible` is left alone, so whatever the level itself shows and hides stays as it was.
+export function hideFarGroups(groups, camera, dist) { const p = camera.position; for (const g of groups) { const far = Math.hypot(g.position.x - p.x, g.position.z - p.z) > dist; if (far !== !!g.userData.far) { g.userData.far = far; g.traverse((o) => o.layers.set(far ? 31 : 0)); } } }
+export const bigGroups = (scene, min = 6) => scene.children.filter((g) => { if (!g.isGroup) return false; let n = 0; g.traverse((o) => { if (o.isMesh) n++; }); return n >= min; });
 
 </script>
 <script type="text/plain" id="m-fur">
@@ -6713,7 +6727,7 @@ import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
 import { record, starCount } from './records.js';
 import { TILT, askTilt } from './tilt.js';
-import { makeUniforms, patchMat, daySky } from './real.js';
+import { makeUniforms, patchMat, daySky, chunkScene, hideFar, hideFarGroups, bigGroups } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -6772,7 +6786,8 @@ if (HQ) {                                                    // snow glare: a so
   composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.6; c.rgb *= v * v; gl_FragColor = vec4(max(c.rgb, 0.0), 1.0); }' }));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+let pieces = [], figures = [];
+const draw = () => { if (!figures.length && G.mode !== 'load') figures = bigGroups(scene); hideFar(pieces, camera, 560); hideFarGroups(figures, camera, 600); if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -7671,6 +7686,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildWorld(); buildCourse();
+  pieces = chunkScene(scene, { size: 72, min: 3000, skip: [boneMesh] });   // the slope is 2 km long: its trees, snow and rocks go in 72 m squares; only those in sight, and not yet lost in the haze, are drawn
   dog = buildDog(tex, {}); cat = buildCat({ scale: 1.15 }); if (HQ) { addFur(dog.root, DOG_FUR); addFur(cat.root, CAT_FUR); const seen = new Set(); for (const an of [dog, cat]) an.root.traverse((o) => { const m = o.material; if (m && m.userData && m.userData.key === 'fur' && !seen.has(m)) { seen.add(m); m.color.lerp(new THREE.Color(0xffffff), 0.25); m.emissive = new THREE.Color(0x9fb8d8); m.emissiveIntensity = 0.16; } }); }   // a touch of frost on the fur
   for (let i = 0; i < 4; i++) { const d = buildDog(tex, { scale: 0.43, head: 1.3, leg: 0.8, ear: 1.15, snout: 0.72 }); scene.add(d.root); puppies.push({ d, x: 0, z: 0 }); }
   pAdd = new Particles(500, true); pAlpha = new Particles(900, false); scene.add(pAdd.mesh, pAlpha.mesh);
@@ -7683,7 +7699,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__sled = { setMoto, get sled() { return sled; }, RAMPS, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
+  window.__sled = { draw, get figures() { return figures; }, get pieces() { return pieces; }, setMoto, get sled() { return sled; }, RAMPS, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, phase: G.phase, s: +prog().toFixed(0), u: +G.u.toFixed(1), v: +G.v.toFixed(1), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
@@ -7707,7 +7723,7 @@ import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
 import { record, starCount } from './records.js';
 import { TILT, askTilt } from './tilt.js';
-import { makeUniforms, patchMat, daySky, plantTrees } from './real.js';
+import { makeUniforms, patchMat, daySky, plantTrees, chunkScene, hideFar } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -7764,7 +7780,9 @@ if (HQ) {                                                    // lanterns, crysta
   composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.9; c.rgb *= v * v; gl_FragColor = vec4(max(c.rgb, 0.0), 1.0); }' }));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+let pieces = [];
+// what the dust of the mine has swallowed (less than a thousandth shows through) is not drawn; nor is the sun's shadow while there is no sun
+const draw = () => { if (scene.fog) hideFar(pieces, camera, 2.7 / scene.fog.density); if (sun) sun.shadow.autoUpdate = sun.intensity > 0.01; if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -8291,7 +8309,7 @@ function step(dt) {
   const day = sm(END - 70, END + 4, G.s) * (win ? 1 : 1), cav = sm(4, 12, caveR(G.s));
   { G.glowT = (G.glowT || 0) - dt; if (G.glowT <= 0) { G.glowT = 0.25; const cs = G.s + 9; G.near = glow.filter((q) => Math.abs(-q.z - cs) < 42 && !(q.boost && q.boost.got)).sort((p2, q) => Math.abs(-p2.z - cs) - Math.abs(-q.z - cs)).slice(0, 5); }
     const near = G.near || [];
-    glowL.forEach((l) => { const q = l.userData.q, keep = q && near.includes(q), want = keep ? (q.lamp ? 26 * (G.flick || 1) : 150) * (1 - day) : 0; l.intensity += (want - l.intensity) * Math.min(1, dt * (keep ? 2.2 : 3.5));
+    glowL.forEach((l) => { const q = l.userData.q, keep = q && near.includes(q), want = keep ? (q.lamp ? 26 * (G.flick || 1) : 150) * Math.max(0, 1 - day) : 0; l.intensity += (want - l.intensity) * Math.min(1, dt * (keep ? 2.2 : 3.5));
       if (!keep && l.intensity < 0.6) { const free = near.find((c2) => !glowL.some((o) => o.userData.q === c2)); l.userData.q = free || null; l.intensity = 0; if (free) { l.position.set(free.x, free.y, free.z); l.color.setRGB(free.c[0] / 4, free.c[1] / 4, free.c[2] / 4); } } }); }
   hemi.intensity = lerp(lerp(0.32, 1.25, cav), 0.9, day); hemi.color.setRGB(lerp(lerp(0.55, 0.5, cav), 0.75, day), lerp(lerp(0.52, 0.62, cav), 0.86, day), lerp(lerp(0.5, 0.85, cav), 1, day)); sun.intensity = 3 * day; scene.environmentIntensity = lerp(0.1, 0.5, day);
   scene.fog.color.setRGB(lerp(lerp(0.04, 0.03, cav), 0.72, day), lerp(lerp(0.03, 0.05, cav), 0.84, day), lerp(lerp(0.02, 0.08, cav), 0.94, day)); scene.fog.density = lerp(lerp(0.034, 0.011, cav), 0.004, day); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = scene.fog.density;
@@ -8337,6 +8355,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildMine(); buildCart();
+  pieces = chunkScene(scene, { size: 40, min: 2500, skip: [boneMesh] });   // 1.6 km of tunnels in 40 m stretches: only those in sight are drawn
   dog = buildDog(tex, {}); cat = buildCat({ scale: 1.15 }); if (HQ) { addFur(dog.root, DOG_FUR); addFur(cat.root, CAT_FUR); }
   for (let i = 0; i < 3; i++) { const d = buildDog(tex, { scale: 0.43, head: 1.3, leg: 0.8, ear: 1.15, snout: 0.72 }); scene.add(d.root); puppies.push({ d, x: 0, s: 0 }); }
   pAdd = new Particles(600, true); pAlpha = new Particles(700, false); scene.add(pAdd.mesh, pAlpha.mesh);
@@ -8354,7 +8373,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__mine = { G, obs, items, input, swings, tubs, audio, step, startGame, reset, toTitle, jump, renderer, scene, camera, cx, trackY, caveR, curveAt, FORKS, CAV, END, COL0,
+  window.__mine = { draw, get pieces() { return pieces; }, G, obs, items, input, swings, tubs, audio, step, startGame, reset, toTitle, jump, renderer, scene, camera, cx, trackY, caveR, curveAt, FORKS, CAV, END, COL0,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, s: +G.s.toFixed(0), v: +G.v.toFixed(1), br: G.br, tilt: +G.tilt.toFixed(2), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
@@ -8449,7 +8468,10 @@ if (HQ) {                                                    // cells, pads, lav
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.7, 1.0));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+// far planets: the plain ball, and no blades of grass or pebbles (at that distance they are less than a pixel)
+const draw = () => { for (const pl of PL) { if (!pl.low) continue; const far = camera.position.distanceTo(pl.c) > pl.R * 4 + 22; pl.mesh.visible = !far; pl.low.visible = far; if (pl.tufts) pl.tufts.visible = !far; }
+  if (rocks.meshes) { const ab = tmpV.copy(J1).sub(J0), t = Math.min(1, Math.max(0, tmpV2.copy(camera.position).sub(J0).dot(ab) / ab.lengthSq())), far = P.mode !== 'jet' && tmpV2.copy(J0).addScaledVector(ab, t).distanceTo(camera.position) > 190; for (const m of rocks.meshes) m.geometry = far ? m.userData.lo : m.userData.hi; }
+  if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -8633,7 +8655,7 @@ function buildWater(i) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const m = new THREE.Mesh(g, mat); m.position.copy(pl.c); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); pl.water = m;
+  const m = new THREE.Mesh(g, mat); m.position.copy(pl.c); m.renderOrder = 1; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), pl.R + 1); scene.add(m); pl.water = m;
 }
 function cloudTex(seed) {
   const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
@@ -8651,7 +8673,7 @@ function litter(i, keep) {
     sh.vertexShader = 'uniform vec3 uDog;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mvPosition = instanceMatrix * mvPosition;\n#endif\n vec4 wpG = modelMatrix * mvPosition; vec3 ddG = wpG.xyz - uDog; float llG = length(ddG); wpG.xyz += ddG / max(llG, 0.001) * (1.0 - smoothstep(0.12, 0.85, llG)) * 0.3 * clamp(position.y * 3.5, 0.0, 1.0);\n mvPosition = viewMatrix * wpG; gl_Position = projectionMatrix * mvPosition;'); };
   const m = new THREE.InstancedMesh(geo, mat, n); m.receiveShadow = true; let q = 0;
   for (let t = 0; q < n && t < n * 4; t++) { const d = randDir(r); if (!dry(d) || (green && RF.r < 0.4) || keep.some((a) => a.dot(d) > cm)) continue; surf(i, d, -0.02, dummy.position); orient(d, r() * 6.28, dummy.quaternion); dummy.scale.setScalar(green ? 0.38 + r() * 0.5 : 0.5 + r() * 1.6); dummy.updateMatrix(); m.setMatrixAt(q++, dummy.matrix); }      // no grass in the water, nor on the wet sand beside it
-  m.count = q; dummy.scale.setScalar(1); scene.add(m);
+  m.count = q; dummy.scale.setScalar(1); scene.add(m); pl.tufts = m;
 }
 // marks she leaves: rings spreading on the ponds, paw prints and long scratches on the ice
 // what her paws leave on each kind of ground: prints (colour of the mark), and what they kick up (colour, life, size from and to, how many, how high, how solid)
@@ -8699,7 +8721,11 @@ function planetGeo(i) {
     let ax = x + tx * e, ay = y, az = z + tz * e, l = Math.hypot(ax, ay, az); const g1 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
     ax = x + ux * e; ay = y + uy * e; az = z + uz * e; l = Math.hypot(ax, ay, az); const g2 = (hgt3(i, ax / l, ay / l, az / l) - h) / (e * R);
     const mx = x - tx * g1 - ux * g2, my = y - uy * g2, mz = z - tz * g1 - uz * g2, ml = Math.hypot(mx, my, mz); nor.setXYZ(k, mx / ml, my / ml, mz / ml); pos.setXYZ(k, x * (R + h), y * (R + h), z * (R + h)); }
-  g.computeBoundingSphere(); return g;
+  g.computeBoundingSphere();
+  // a plainer copy for when the planet is far off: every fourth vertex of the same grid, one sixteenth of the triangles
+  const sh2 = sw * 0.58 | 0, W = sw + 1, rows = [], idx = []; for (let y = 0; y < sh2; y += 4) rows.push(y); rows.push(sh2);
+  for (let q = 0; q + 1 < rows.length; q++) for (let x = 0; x < sw; x += 4) { const a = rows[q] * W + x + 4, b = rows[q] * W + x, c = rows[q + 1] * W + x, d = rows[q + 1] * W + x + 4; idx.push(a, b, d, b, c, d); }
+  const low = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) low.setAttribute(k, g.attributes[k]); low.setIndex(idx); low.boundingSphere = g.boundingSphere.clone(); g.userData.low = low; return g;
 }
 
 
@@ -8795,7 +8821,7 @@ function buildPlanets() {
         if (pl.kind === 'lava') {       // the lava in the grooves creeps along: bright swells travel down it, and it breathes
           sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float lf = sin(dot(vOP, vec3(1.3, 0.7, -0.9)) * 1.5 - uTime * 1.3 + 1.6 * sin(dot(vOP, vec3(-0.6, 1.1, 0.8)) * 2.1 + uTime * 0.5)), lg = sin(dot(vOP, vec3(0.4, -1.2, 1.0)) * 5.0 - uTime * 2.2); totalEmissiveRadiance *= 0.5 + 0.55 * (lf * 0.5 + 0.5) + 0.22 * (lg * 0.5 + 0.5); totalEmissiveRadiance.g *= 0.8 + 0.5 * (lf * 0.5 + 0.5);'); } };      // the same grain in the colour, so the ground is not a blur under her paws
       if (t.emissiveMap) { mat.emissiveMap = t.emissiveMap; mat.emissive = new THREE.Color(pl.kind === 'lava' ? 0xffffff : 0x9a9a9a); mat.emissiveIntensity = pl.kind === 'lava' ? 2.6 : 1.3; }
-      const m = new THREE.Mesh(planetGeo(i), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m; }
+      const m = new THREE.Mesh(planetGeo(i), mat); m.position.copy(pl.c); m.receiveShadow = true; scene.add(m); pl.mesh = m; pl.low = new THREE.Mesh(m.geometry.userData.low, mat); pl.low.position.copy(pl.c); pl.low.receiveShadow = true; pl.low.visible = false; scene.add(pl.low); }
     if (pl.kind === 'grass' || pl.kind === 'home') { pl.clouds = new THREE.Mesh(new THREE.SphereGeometry(pl.R + 5.5, 48, 32), new THREE.MeshStandardMaterial({ map: cloudTex(90 + i), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1, color: pl.kind === 'home' ? 0xffeef6 : 0xffffff })); pl.clouds.position.copy(pl.c); pl.clouds.renderOrder = 1; scene.add(pl.clouds); }      // a thin layer of cloud, drifting
     litter(i, keep); if (pl.kind === 'grass' || pl.kind === 'home') buildWater(i);
     // power cells: three to a set (the twins share theirs: one on the first, two on the second)
@@ -8875,7 +8901,7 @@ function buildPlanets() {
       tgm.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tgm.computeVertexNormals(); const tt = rt.clone(); tt.repeat.set(9, 3); tt.needsUpdate = true;
       const tm = new THREE.Mesh(tgm, new THREE.MeshStandardMaterial({ map: tt, bumpMap: tt, bumpScale: 5, vertexColors: true, roughness: 0.96 })); tm.position.copy(TUN.c); tm.quaternion.copy(TUN.q); tm.castShadow = tm.receiveShadow = true; scene.add(tm); TUN.m = tm;
       const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 4, 5) }); for (const z of [-8.5, 8.5]) for (let k = 0; k < 10; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lm); l.position.set(Math.cos(k * 0.628) * 6.7, Math.sin(k * 0.628) * 6.7, z); tm.add(l); } }
-    const N = 110, meshes = [11, 23, 37, 51].map((sd) => { const m = new THREE.InstancedMesh(asteroidGeo(sd), rmat, N); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); let n = 0;
+    const N = 110, meshes = [11, 23, 37, 51].map((sd) => { const m = new THREE.InstancedMesh(asteroidGeo(sd), rmat, N); m.userData.hi = m.geometry; m.userData.lo = asteroidGeo(sd, 2); m.castShadow = true; m.receiveShadow = true; m.count = 0; scene.add(m); return m; }); let n = 0;
     for (let tries = 0; n < N && tries < 5000; tries++) { const u = 0.04 + r() * 0.9, big = r() < 0.12, rad = big ? 6 + r() * 7 : 1.3 + r() * 2.8, a = r() * 6.28, off = (big ? 34 : 6) + r() * (big ? 40 : 46), p = V().copy(J0).lerp(J1, u).addScaledVector(JE1, Math.cos(a) * off).addScaledVector(JE2, Math.sin(a) * off);
       let ok = true; for (let q = -3; q <= 3 && ok; q++) if (jetPath(u + q * 0.012, tmpV).distanceTo(p) < rad + 7.5) ok = false; if (!ok || p.distanceTo(TUN.c) < rad + 24 || rocks.some((o) => o.p.distanceTo(p) < o.r + rad + 2)) continue;
       rocks.push({ p, p0: p.clone(), mv: !big && r() < 0.4 ? { ax: randDir(r), amp: 3 + r() * 4, w: 0.5 + r() * 0.6, ph: r() * 6.28 } : null, r: rad * 0.95, ax: randDir(r), w: (r() - 0.5) * 0.5, a: r() * 6, s: rad, g: n % 4, k: meshes[n % 4].count++ }); n++; }
@@ -9123,8 +9149,8 @@ function rockTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
 }
 // one asteroid: a lumpy, lopsided body with a few real craters knocked into it (four different ones are made)
-function asteroidGeo(seed) {
-  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, 7), pos = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(pos.count * 3), S = [0.85 + r() * 0.4, 0.62 + r() * 0.3, 0.8 + r() * 0.35], cr = []; let bowl = 0;
+function asteroidGeo(seed, detail = 7) {
+  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, detail), pos = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(pos.count * 3), S = [0.85 + r() * 0.4, 0.62 + r() * 0.3, 0.8 + r() * 0.35], cr = []; let bowl = 0;
   for (let k = 0; k < 6; k++) { const a = 0.22 + r() * 0.36; cr.push({ d: randDir(r), a, co: Math.cos(a * 1.5), dep: a * (0.35 + r() * 0.25) }); }
   const f = (x, y, z) => { let h = 1 + (n3(x * 1.15, y * 1.15, z * 1.15, 3, seed) - 0.5) * 2.3 + (n3(x * 3.3, y * 3.3, z * 3.3, 3, seed + 3) - 0.5) * 0.6; bowl = 0; for (const c of cr) { const dt = x * c.d.x + y * c.d.y + z * c.d.z; if (dt < c.co) continue; const t = Math.acos(Math.min(1, dt)) / c.a, b = 1 - sm(0.3, 1, t); h += c.dep * (0.3 * Math.exp(-(((t - 1.05) / 0.18) ** 2)) - b); if (b > bowl) bowl = b; } return Math.max(0.35, h); };
   const P3 = (x, y, z, o) => { const l = Math.hypot(x, y, z), h = f(x / l, y / l, z / l); return o.set(x / l * h * S[0], y / l * h * S[1], z / l * h * S[2]); }, a = V(), b = V(), c = V(), e = 0.02;
@@ -9679,8 +9705,8 @@ function step(dt) {
       l.t -= dt; if (l.t <= 0) { l.t = 1.6 + Math.random() * 2.6; tmpV3.copy(perp(d)).applyAxisAngle(d, Math.random() * 6.28).multiplyScalar(Math.random() * 1.1).add(c);      // and now and then it spits
         for (let k = 0; k < 14; k++) { tmpV.copy(perp(d)).applyAxisAngle(d, Math.random() * 6.28).multiplyScalar(0.6 + Math.random() * 1.6).addScaledVector(d, 3 + Math.random() * 4); pAdd.spawn(tmpV3.x, tmpV3.y, tmpV3.z, tmpV.x, tmpV.y, tmpV.z, 0.6 + Math.random() * 0.5, 0.3, 0.05, 4, 1.5, 0.25, 1, 0, 1.4); }
         if (audio.on && P.cur === 5 && c.distanceTo(P.p) < 9) audio.burst(160 + Math.random() * 80, 1, 0.22, 0.12, 'lowpass'); } } }
-  { let k = 0; const sp = G.t * 2.2; for (const b of bones) { if (b.got) dummy.scale.setScalar(0.0001); else { dummy.scale.setScalar(b.jet ? 2.2 : 1.25); dummy.position.copy(b.p); orient(b.n, sp + k * 0.7, dummy.quaternion); } dummy.updateMatrix(); boneMesh.setMatrixAt(k++, dummy.matrix); } boneMesh.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
-  if (P.mode === 'jet' || P.mode === 'fly' || G.t < 0.1) { let k = 0; TUN.m.quaternion.copy(TUN.q).multiply(tmpQ.setFromAxisAngle(ZA, G.t * 0.05)); for (const o of rocks) { o.a += o.w * dt; if (o.mv) o.p.copy(o.p0).addScaledVector(o.mv.ax, Math.sin(G.t * o.mv.w + o.mv.ph) * o.mv.amp); dummy.position.copy(o.p); dummy.quaternion.setFromAxisAngle(o.ax, o.a); dummy.scale.setScalar(o.s); dummy.updateMatrix(); rocks.meshes[o.g].setMatrixAt(o.k, dummy.matrix); } for (const m of rocks.meshes) m.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
+  { let k = 0; const sp = G.t * 2.2; let n = 0; for (const b of bones) { const i = k++; if (b.got || b.p.distanceToSquared(camera.position) > 14400) continue; dummy.scale.setScalar(b.jet ? 2.2 : 1.25); dummy.position.copy(b.p); orient(b.n, sp + i * 0.7, dummy.quaternion); dummy.updateMatrix(); boneMesh.setMatrixAt(n++, dummy.matrix); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1); }
+  if (P.mode === 'jet' || P.mode === 'fly' || G.t < 0.1) { let k = 0; TUN.m.quaternion.copy(TUN.q).multiply(tmpQ.setFromAxisAngle(ZA, G.t * 0.05)); for (const o of rocks) { o.a += o.w * dt; if (o.mv) o.p.copy(o.p0).addScaledVector(o.mv.ax, Math.sin(G.t * o.mv.w + o.mv.ph) * o.mv.amp); dummy.position.copy(o.p); dummy.quaternion.setFromAxisAngle(o.ax, o.a); dummy.scale.setScalar(o.s); dummy.updateMatrix(); rocks.meshes[o.g].setMatrixAt(o.k, dummy.matrix); } for (const m of rocks.meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.castShadow = P.mode === 'jet'; } dummy.scale.setScalar(1); }   // their shadows matter only while she flies among them
   earth.rotation.y += dt * 0.03; giant.rotateY(dt * 0.035); stepPretty(dt, G.mode === 'play');
   // ---- Łatka herself
   const up = P.up, z = tmpV.copy(P.h); if (P.mode === 'walk') z.addScaledVector(up, -z.dot(up)).normalize(); const yy = camY.copy(up); if (P.mode === 'fly') { yy.addScaledVector(z, -up.dot(z)); if (yy.lengthSq() < 0.04) yy.copy(camUp).addScaledVector(z, -camUp.dot(z)); if (yy.lengthSq() < 1e-4) yy.copy(perp(z)); yy.normalize(); }      // flying straight down at a planet, 'up' is whatever it was a moment ago
@@ -9795,7 +9821,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__space = { skipPlanet, CHUTES, chuteAt, get MC() { return MC; }, get stas() { return stas; }, cat: () => cat, finish, SW, GEY, SHR, LAND, perp, COM, rings, crystals, rockHit, bark, FX, G, P, PL, golds, shields, TUN, CATH, setBoard, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
+  window.__space = { draw, skipPlanet, CHUTES, chuteAt, get MC() { return MC; }, get stas() { return stas; }, cat: () => cat, finish, SW, GEY, SHR, LAND, perp, COM, rings, crystals, rockHit, bark, FX, G, P, PL, golds, shields, TUN, CATH, setBoard, hgt, relief, RF, PADS, cells, bones, slugs, rocks, lavas, padM, input, audio, step, startGame, reset, toTitle, jump, launch, arrive, setPad, renderer, scene, camera, surf, J0, J1, jetPath, rocket,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, pm: P.mode, cur: P.cur, lives: G.lives, bones: G.bones, cells: cells.filter((c) => c.got).length, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);

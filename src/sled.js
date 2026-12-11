@@ -15,7 +15,7 @@ import { AudioSys } from './audio.js';
 import { spared } from './testmode.js';
 import { record, starCount } from './records.js';
 import { TILT, askTilt } from './tilt.js';
-import { makeUniforms, patchMat, daySky } from './real.js';
+import { makeUniforms, patchMat, daySky, chunkScene, hideFar, hideFarGroups, bigGroups } from './real.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -74,7 +74,8 @@ if (HQ) {                                                    // snow glare: a so
   composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - 0.5; float v = 1.0 - dot(q, q) * 0.6; c.rgb *= v * v; gl_FragColor = vec4(max(c.rgb, 0.0), 1.0); }' }));
   composer.addPass(new OutputPass());
 }
-const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+let pieces = [], figures = [];
+const draw = () => { if (!figures.length && G.mode !== 'load') figures = bigGroups(scene); hideFar(pieces, camera, 560); hideFarGroups(figures, camera, 600); if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
@@ -973,6 +974,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30));
   tex = createTextures();
   buildWorld(); buildCourse();
+  pieces = chunkScene(scene, { size: 72, min: 3000, skip: [boneMesh] });   // the slope is 2 km long: its trees, snow and rocks go in 72 m squares; only those in sight, and not yet lost in the haze, are drawn
   dog = buildDog(tex, {}); cat = buildCat({ scale: 1.15 }); if (HQ) { addFur(dog.root, DOG_FUR); addFur(cat.root, CAT_FUR); const seen = new Set(); for (const an of [dog, cat]) an.root.traverse((o) => { const m = o.material; if (m && m.userData && m.userData.key === 'fur' && !seen.has(m)) { seen.add(m); m.color.lerp(new THREE.Color(0xffffff), 0.25); m.emissive = new THREE.Color(0x9fb8d8); m.emissiveIntensity = 0.16; } }); }   // a touch of frost on the fur
   for (let i = 0; i < 4; i++) { const d = buildDog(tex, { scale: 0.43, head: 1.3, leg: 0.8, ear: 1.15, snout: 0.72 }); scene.add(d.root); puppies.push({ d, x: 0, z: 0 }); }
   pAdd = new Particles(500, true); pAlpha = new Particles(900, false); scene.add(pAdd.mesh, pAlpha.mesh);
@@ -985,7 +987,7 @@ async function boot() {
   $('again').addEventListener('click', () => { const bt = G.bot; toTitle(); G.bot = bt; startGame(); });
   $('menu').addEventListener('click', toTitle);
   step(0.016); renderer.compile(scene, camera); draw();
-  window.__sled = { setMoto, get sled() { return sled; }, RAMPS, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
+  window.__sled = { draw, get figures() { return figures; }, get pieces() { return pieces; }, setMoto, get sled() { return sled; }, RAMPS, G, P, Mi, hk, boat, RINK, BOAT_S, obs, rows, items, balls, haz, skaters, deer, kids, shots, AV0, AV1, TUN, BR, nearTrees, FORKS, CHUTE, CR0, uc, wipeout, input, audio, step, startGame, reset, toTitle, hop, renderer, scene, camera, cx, half, ground, S1, S2, ICE0, CXI,
     sim: (secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) step(dt); draw(); return { mode: G.mode, phase: G.phase, s: +prog().toFixed(0), u: +G.u.toFixed(1), v: +G.v.toFixed(1), lives: G.lives, bones: G.bones, time: +G.time.toFixed(0) }; } };
   $('title').classList.remove('hidden'); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 1100);
   last = performance.now(); requestAnimationFrame(frame);
