@@ -111,6 +111,8 @@ function renderRefl() {                                         // the wood upsi
   const vis = noRefl.map((o) => o.visible); for (const o of noRefl) o.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = reflClip;
   renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam); renderer.setRenderTarget(null); renderer.clippingPlanes = noClip; renderer.shadowMap.autoUpdate = au; noRefl.forEach((o, i) => { o.visible = vis[i]; });
 }
+const uSwell = { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, -99, 0)) }, SWELL = `float swell(vec2 p) { float h = 0.0; for (int i = 0; i < 3; i++) { float a = uTime - uSwell[i].z; if (a < 0.0 || a > 7.0) continue; float d = length(p - uSwell[i].xy), q = d - a * 4.4;
+        h += uSwell[i].w * exp(-a * 0.45) / (1.0 + d * 0.13) * smoothstep(0.0, 0.1, a) * (exp(-q * q * 0.3) * cos(q * 3.3) - 0.7 * exp(-d * d * 1.1) * exp(-a * 2.4)); } return h; }`; let swellM = null, swellI = 0;
 const stormU = { value: new THREE.Vector2() }, uDog = { value: new THREE.Vector3(0, 0, 0) };
 let lampL, rain, rainP, bolt, parrots = [], monkey, bflies = [], glowM, lampions = [], torch, torchBeam, skyP, goldMesh, dots, catG, webG, fallTex, frogs = [], flies = [], flyB, flyW, herons = [], fish, lens, dogMats = [], todShown = -1, taps = 0, tapT = 0, RU, tex, dog, outer, inner, blob, leash, ring, boneMesh, pFx, pGlow, stas, sun, hemi, lamps = [], rings = [], target = -1;
 const skyU = { value: 0 }, SEG = 16, lp = new Float32Array((SEG + 1) * 2), C1 = new THREE.Color(), C2 = new THREE.Color(), ONE = new THREE.Vector3(1, 1, 1), E3 = new THREE.Euler();
@@ -128,23 +130,25 @@ function buildWorld() {
   // ripples, rafts of duckweed that do not shine, a paler shallow rim round the islands
   const wm = waterMat(RU, { color: 0x1c2a14, flow: 0.22, scale: 1.3, strength: 0.11 }), wbase = wm.onBeforeCompile; wm.roughness = 0.07; wm.metalness = 0; wm.envMapIntensity = 0.5;
   const isles = PLAT.slice(0, -1).map(([x0, x1]) => new THREE.Vector3((x0 + x1) / 2, (x1 - x0) / 2 + 0.5, Math.min(3.2, ((x1 - x0) / 2 + 0.5) * 0.9)));
-  wm.onBeforeCompile = (sd) => { wbase(sd); sd.uniforms.uRefl = uRefl; sd.uniforms.uReflM = uReflM; sd.uniforms.uReflK = uReflK; sd.uniforms.uIsle = { value: isles }; sd.uniforms.uRing = uRing; sd.uniforms.uDog = uDog;
-    sd.vertexShader = sd.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uReflM; varying vec4 vRefl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRefl = uReflM * modelMatrix * vec4(position, 1.0);');
-    sd.fragmentShader = sd.fragmentShader.replace('uniform float uTime;', `uniform float uTime; uniform sampler2D uRefl; uniform float uReflK; uniform vec3 uIsle[${isles.length}]; uniform vec4 uRing[6]; uniform vec3 uDog; varying vec4 vRefl; vec2 gN2; float gDuck, gShore;`)
+  wm.onBeforeCompile = (sd) => { wbase(sd); sd.uniforms.uRefl = uRefl; sd.uniforms.uReflM = uReflM; sd.uniforms.uReflK = uReflK; sd.uniforms.uIsle = { value: isles }; sd.uniforms.uRing = uRing; sd.uniforms.uDog = uDog; sd.uniforms.uSwell = uSwell;
+    sd.vertexShader = sd.vertexShader.replace('#include <common>', `#include <common>\nuniform mat4 uReflM; uniform vec4 uSwell[3]; uniform float uTime; varying vec4 vRefl;\n${SWELL}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRefl = uReflM * modelMatrix * vec4(position, 1.0);\n transformed.y += swell((modelMatrix * vec4(position, 1.0)).xz) * (1.0 - smoothstep(10.5, 13.0, abs(position.x))) * (1.0 - smoothstep(6.0, 8.0, abs(position.z)));');
+    sd.fragmentShader = sd.fragmentShader.replace('uniform float uTime;', `uniform float uTime; uniform sampler2D uRefl; uniform float uReflK; uniform vec3 uIsle[${isles.length}]; uniform vec4 uRing[6]; uniform vec4 uSwell[3]; uniform vec3 uDog; varying vec4 vRefl; vec2 gN2; float gDuck, gShore;\n${SWELL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float sh = 9.0; for (int i = 0; i < ${isles.length}; i++) { vec2 q = (vWp.xz - vec2(uIsle[i].x, -0.4)) / uIsle[i].yz; sh = min(sh, (length(q) - 1.0) * min(uIsle[i].y, uIsle[i].z)); } gShore = 1.0 - smoothstep(0.0, 1.6, sh);
         float big = texture2D(uCloud, vWp.xz * 0.021 + vec2(0.3, 0.1)).r, mid = texture2D(uCloud, vWp.xz * 0.09 + uTime * vec2(0.0015, 0.001)).r, fine = texture2D(uDetail, vWp.xz * 0.9 + uTime * vec2(0.004, 0.002)).r;
         gDuck = smoothstep(0.5, 0.62, big * 0.6 + mid * 0.5 + gShore * 0.16) * smoothstep(0.3, 0.52, fine);
         diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.6 * big), vec3(0.2, 0.19, 0.07), gShore * 0.75);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.28, 0.06) * (0.7 + 0.6 * fine), gDuck); }`)
-      .replace('normal = normalize((viewMatrix', `{ for (int i = 0; i < 6; i++) { vec2 dv = vWp.xz - uRing[i].xy; float l = length(dv), age = uTime - uRing[i].z, w = sin((l - age * 2.2) * 7.0) * exp(-age * 1.6) * smoothstep(age * 2.2 + 0.4, age * 2.2 - 0.3, l) * uRing[i].w / (1.0 + l); n2 += dv / max(l, 0.05) * w * 0.5; } n2 *= 1.0 - gDuck * 0.8; gN2 = n2; } normal = normalize((viewMatrix`)
+      .replace('normal = normalize((viewMatrix', `{ for (int i = 0; i < 6; i++) { vec2 dv = vWp.xz - uRing[i].xy; float l = length(dv), age = uTime - uRing[i].z, w = sin((l - age * 2.2) * 7.0) * exp(-age * 1.6) * smoothstep(age * 2.2 + 0.4, age * 2.2 - 0.3, l) * uRing[i].w / (1.0 + l); n2 += dv / max(l, 0.05) * w * 0.5; } { float h0 = swell(vWp.xz); n2 -= vec2(swell(vWp.xz + vec2(0.07, 0.0)) - h0, swell(vWp.xz + vec2(0.0, 0.07)) - h0) * 11.0; } n2 *= 1.0 - gDuck * 0.8; gN2 = n2; } normal = normalize((viewMatrix`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, gDuck);')
       .replace('#include <opaque_fragment>', `{ float fr = 0.06 + 0.94 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
         if (uReflK > 0.0) { vec2 ruv = vRefl.xy / vRefl.w + gN2 * 0.16; vec3 rc = texture2D(uRefl, clamp(ruv, 0.003, 0.997)).rgb; outgoingLight = mix(outgoingLight, rc * vec3(0.84, 0.9, 0.8), clamp(fr * 1.25 + 0.16 + uDog.z * 0.55 * smoothstep(4.5, 0.8, length(vWp.xz - uDog.xy)), 0.0, 0.94) * (1.0 - gDuck * 0.92) * uReflK); }
         outgoingLight *= 1.0 - gShore * 0.12; }
 #include <opaque_fragment>`); };
-  wm.customProgramCacheKey = () => 'swampwater2';
+  wm.customProgramCacheKey = () => 'swampwater3';
   const water = new THREE.Mesh(new THREE.PlaneGeometry(860, 160).rotateX(-Math.PI / 2), wm); water.position.set(250, WATER, -50); water.receiveShadow = true; scene.add(water); noRefl.push(water);
+  // where she falls in, the water itself heaves: a finely meshed sheet of the same water lies over the spot, and rings of real height roll out from it
+  swellM = new THREE.Mesh(new THREE.PlaneGeometry(26, 16, HQ ? 156 : 104, HQ ? 96 : 64).rotateX(-Math.PI / 2), wm); swellM.position.set(0, WATER + 0.012, -2.5); swellM.receiveShadow = true; swellM.visible = false; scene.add(swellM); noRefl.push(swellM);
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(860, 160).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1408 })); bed.position.set(250, -1.2, -50); scene.add(bed);
   // islands: a flat-topped mound with a grassy cap and muddy sides
   const isl = [];
@@ -389,7 +393,7 @@ function stepLens(dt) {
   for (let i = lensD.length - 1; i >= 0; i--) { const d = lensD[i]; d.life += dt; if (d.life >= d.max) { lensD.splice(i, 1); continue; } if (d.r > 0.028) d.y -= dt * d.r * (Math.sin(G.t * 2.3 + d.ph) > 0.1 ? 3.2 : 0.25); }
   lensU.uDrop.value.forEach((v, i) => { const d = lensD[i]; if (!d) { v.w = 0; return; } v.set(d.x, d.y, d.r, Math.min(1, d.life * 9) * clamp((d.max - d.life) / (d.max * 0.35), 0, 1)); });
 }
-const splash = (x, n = 26) => { for (let i = 0; i < n; i++) pFx.spawn(x + (Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, (Math.random() - 0.5) * 2, 0.9, 0.12, 0.03, 0.62, 0.72, 0.5, 0.9, 14, 0.3); const r = rings.reduce((a, b) => (a.t > b.t ? a : b)); r.t = 0; r.m.position.x = x; r.m.position.z = 0; wave(x, 0, n > 10 ? 1.6 : 0.7); };
+const splash = (x, n = 26) => { for (let i = 0; i < n; i++) pFx.spawn(x + (Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, (Math.random() - 0.5) * 2, 0.9, 0.12, 0.03, 0.62, 0.72, 0.5, 0.9, 14, 0.3); const r = rings.reduce((a, b) => (a.t > b.t ? a : b)); r.t = 0; r.m.position.x = x; r.m.position.z = 0; wave(x, 0, n > 10 ? 1.6 : 0.7); if (n > 10 && swellM) { swellI = (swellI + 1) % 3; uSwell.value[swellI].set(x, 0, G.t, 0.5); swellM.position.x = x; swellM.visible = true; G.swellT = 7; } };
 const wave = (x, z, a) => { ringI = (ringI + 1) % 6; uRing.value[ringI].set(x, z, G.t, a); };
 
 // ------------------------------------------------------------------ flow
@@ -520,7 +524,7 @@ function step(dt) {
   flies.forEach((f, i) => { const t = G.t * f.sp + f.ph, dart = Math.floor(t * 0.5), hx = Math.sin(dart * 12.9898) * 2.6, hz = Math.sin(dart * 78.233) * 1.4, k = sm(0, 0.25, (t * 0.5) % 1), px2 = Math.sin((dart - 1) * 12.9898) * 2.6, pz2 = Math.sin((dart - 1) * 78.233) * 1.4, x = f.x + lerp(px2, hx, k), z = f.z + lerp(pz2, hz, k), y = f.y + Math.sin(t * 2.1) * 0.25;
     E3.set(0, Math.atan2(-(hz - pz2), hx - px2), 0); Q.setFromEuler(E3); flyB.setMatrixAt(i, M4.compose(V.set(x, y, z), Q, ONE)); E3.set(Math.sin(G.t * 70 + i) * 0.5, E3.y, 0); Q.setFromEuler(E3); flyW.setMatrixAt(i, M4.compose(V, Q, ONE)); }); flyB.instanceMatrix.needsUpdate = true; flyW.instanceMatrix.needsUpdate = true;
   { const u = fish.userData; u.t += dt; if (u.t > u.next) { u.t = 0; u.next = 3 + Math.random() * 5; u.x = camera.position.x + (Math.random() - 0.5) * 22; u.z = -1.8 - Math.random() * 4; u.d = Math.random() < 0.5 ? 1 : -1; wave(u.x, u.z, 1.1); } const k = u.t / 0.75; fish.visible = k < 1; if (k < 1) { fish.position.set(u.x + u.d * k * 1.5, Math.sin(Math.PI * k) * 0.95 - 0.1, u.z); fish.rotation.set(0, u.d > 0 ? 0 : Math.PI, Math.cos(Math.PI * k) * 0.9); } else if (!u.done || u.done !== u.next) { u.done = u.next; wave(u.x + u.d * 1.5, u.z, 1.0); } }
-  stepLens(dt);
+  stepLens(dt); if (swellM && swellM.visible) { G.swellT = (G.swellT || 0) - dt; if (!(G.swellT > 0)) swellM.visible = false; }
   // ---- the storm over the long flight: rain, dark light, lightning
   { const cx = camera.position.x, st = play || win ? sm(178, 188, cx) * (1 - sm(240, 250, cx)) : 0; G.storm = st; stormU.value.x = st; G.flash = Math.max(0, G.flash - dt * 4.2); stormU.value.y = G.flash; rain.visible = st > 0.02; bolt.visible = G.flash > 0.5;
     if (st > 0.02) { rain.material.opacity = 0.5 * st; const d = rain.userData.d, t = G.t; for (let i = 0; i < d.length; i++) { const q = d[i], x = cx - 23 + ((q[0] - t * 3) % 46 + 46) % 46, y = 17 - ((q[1] + t * 27 * q[3]) % 18), o = i * 6; rainP[o] = x; rainP[o + 1] = y; rainP[o + 2] = q[2]; rainP[o + 3] = x + 0.1; rainP[o + 4] = y + 0.85; rainP[o + 5] = q[2]; } rain.geometry.attributes.position.needsUpdate = true;
