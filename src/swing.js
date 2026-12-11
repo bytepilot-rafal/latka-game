@@ -378,6 +378,16 @@ function drawLeash(mx, my, ax, ay, k, slack, age) {             // from the mout
 // glint gathered at the bottom; the big ones creep down in fits and starts, all of them dry up
 const lensD = [], lensU = { tDiffuse: { value: null }, uAsp: { value: 1 }, uDrop: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) } }; let lensPass = null;
 function drops(n = 12, big = 1) { for (let i = 0; i < n; i++) { if (lensD.length >= 14) lensD.shift(); lensD.push({ x: 0.04 + Math.random() * 0.92, y: 0.12 + Math.random() * 0.84, r: (0.01 + Math.random() * Math.random() * 0.044) * big, life: 0, max: 2.4 + Math.random() * 2.6, ph: Math.random() * 9 }); } }
+// the splash of a fall: beads of water fly up from where she went in, straight at the glass, and only burst into drops when they hit it
+const fdD = []; let fdM = null; const fdA = new THREE.Vector3(), fdB = new THREE.Vector3(), fdO = new THREE.Object3D();
+function flyDrops(x, n = 9) { if (!fdM) { fdM = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8eef2, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8, emissive: 0x39504c }), 12); fdM.frustumCulled = false; fdM.count = 0; fdM.renderOrder = 9; scene.add(fdM); noRefl.push(fdM); }
+  for (let i = 0; i < n && fdD.length < 12; i++) fdD.push({ x0: x + (Math.random() - 0.5) * 0.7, z0: (Math.random() - 0.5) * 0.7, sx: 0.06 + Math.random() * 0.88, sy: 0.14 + Math.random() * 0.8, r: 0.014 + Math.random() * Math.random() * 0.04, t: -Math.random() * 0.22, dur: 0.42 + Math.random() * 0.4, arc: 0.5 + Math.random() * 1.3 }); }
+function stepFly(dt) { if (!fdM) return; const D = 0.75, hs = 2 * D * Math.tan(camera.fov * Math.PI / 360); let n = 0;
+  for (let i = fdD.length - 1; i >= 0; i--) { const d = fdD[i]; d.t += dt; if (d.t >= d.dur) { fdD.splice(i, 1); if (lensD.length >= 14) lensD.shift(); lensD.push({ x: d.sx, y: d.sy, r: d.r, life: 0, max: 2.6 + Math.random() * 2.6, ph: Math.random() * 9, pop: 1 });
+      for (let k = 0; k < 2 && Math.random() < 0.6; k++) { if (lensD.length >= 14) lensD.shift(); const a = Math.random() * 6.28, q = d.r * (1.6 + Math.random() * 1.8); lensD.push({ x: d.sx + Math.cos(a) * q / camera.aspect, y: d.sy + Math.sin(a) * q, r: d.r * (0.22 + Math.random() * 0.22), life: 0, max: 1.6 + Math.random() * 1.6, ph: 0, pop: 1 }); } } }
+  for (const d of fdD) { if (d.t < 0) continue; const u = d.t / d.dur, e = u * u * (3 - 2 * u); fdB.set(d.sx * 2 - 1, d.sy * 2 - 1, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(D).add(camera.position); fdA.set(d.x0, WATER + 0.1, d.z0).lerp(fdB, e); fdA.y += Math.sin(u * Math.PI) * d.arc * (1 - u * 0.5);
+    fdO.position.copy(fdA); fdO.scale.setScalar(lerp(0.075, d.r * hs * 0.9, e)); fdO.updateMatrix(); fdM.setMatrixAt(n++, fdO.matrix); }
+  fdM.count = n; fdM.visible = n > 0; fdM.instanceMatrix.needsUpdate = true; }
 function stepLens(dt) {
   if (!lensPass) { lensPass = new ShaderPass({ uniforms: lensU, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 uDrop[14]; uniform float uAsp; varying vec2 vUv;
@@ -391,7 +401,7 @@ function stepLens(dt) {
         vec3 c = texture2D(tDiffuse, clamp(uv, 0.002, 0.998)).rgb * (1.0 - dark); gl_FragColor = vec4(c + add * (0.35 + dot(c, vec3(0.4))), 1.0); }` }); sh.composer.insertPass(lensPass, sh.composer.passes.length - 1); }
   lensPass.enabled = lensD.length > 0; if (!lensD.length) return; lensU.uAsp.value = camera.aspect;
   for (let i = lensD.length - 1; i >= 0; i--) { const d = lensD[i]; d.life += dt; if (d.life >= d.max) { lensD.splice(i, 1); continue; } if (d.r > 0.028) d.y -= dt * d.r * (Math.sin(G.t * 2.3 + d.ph) > 0.1 ? 3.2 : 0.25); }
-  lensU.uDrop.value.forEach((v, i) => { const d = lensD[i]; if (!d) { v.w = 0; return; } v.set(d.x, d.y, d.r, Math.min(1, d.life * 9) * clamp((d.max - d.life) / (d.max * 0.35), 0, 1)); });
+  lensU.uDrop.value.forEach((v, i) => { const d = lensD[i]; if (!d) { v.w = 0; return; } v.set(d.x, d.y, d.r * (d.pop ? 1 + 0.4 * Math.max(0, 1 - d.life * 7) : 1), Math.min(1, d.life * (d.pop ? 30 : 9)) * clamp((d.max - d.life) / (d.max * 0.35), 0, 1)); });
 }
 const splash = (x, n = 26) => { for (let i = 0; i < n; i++) pFx.spawn(x + (Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, (Math.random() - 0.5) * 2, 0.9, 0.12, 0.03, 0.62, 0.72, 0.5, 0.9, 14, 0.3); const r = rings.reduce((a, b) => (a.t > b.t ? a : b)); r.t = 0; r.m.position.x = x; r.m.position.z = 0; wave(x, 0, n > 10 ? 1.6 : 0.7); if (n > 10 && swellM) { swellI = (swellI + 1) % 3; uSwell.value[swellI].set(x, 0, G.t, 0.5); swellM.position.x = x; swellM.visible = true; G.swellT = 7; } };
 const wave = (x, z, a) => { ringI = (ringI + 1) % 6; uRing.value[ringI].set(x, z, G.t, a); };
@@ -402,7 +412,7 @@ function toCp() { const [x0, , top] = PLAT[P.cp]; Object.assign(P, { x: x0 + 2.2
 function reset() {
   Object.assign(G, G0()); for (const b of golds) b.got = false; P.cp = 0; toCp(); P.x = 0; held = false;
   for (const a of anch) { a.t = 0; a.dead = 0; a.up = 0; a.y = a.y0; a.g.visible = true; a.g.rotation.set(0, 0, 0); if (!a.vine) a.g.position.set(0, 0, 0); } for (const p of pads) p.s = 0; for (const b of bones) b.got = false; lamps.forEach((l) => { if (l) { l.on = 0; } }); lamps[0].on = 1;
-  for (const f of frogs) { f.t = -1; f.hide = 0; f.m.visible = true; f.m.position.set(f.x, 0.05, f.z); } for (const h of herons) { h.t = -1; h.g.visible = true; h.g.position.set(h.x, 0, h.z); h.g.rotation.z = 0; } lensD.length = 0;
+  for (const f of frogs) { f.t = -1; f.hide = 0; f.m.visible = true; f.m.position.set(f.x, 0.05, f.z); } for (const h of herons) { h.t = -1; h.g.visible = true; h.g.position.set(h.x, 0, h.z); h.g.rotation.z = 0; } lensD.length = 0; fdD.length = 0;
   camera.position.set(2, 5, 19); look.set(3, 4, 0);
 }
 function startGame() { hint('h_start'); if (easy) hint(sh.isTouch ? 'h_easy_t' : 'h_easy', false); audio.bark(); dog.bark(); }
@@ -459,7 +469,7 @@ function physics(dt, ix, iy) {
   }
   if (P.on < 0) for (const [x0, x1, top] of PLAT.slice(0, -1)) if (P.y < top - 0.25 && ((px <= x0 - 0.4 && P.x > x0 - 0.4) || (px >= x1 + 0.4 && P.x < x1 + 0.4)) ) { P.x = px; P.vx *= -0.2; }
   for (const [tx, a, b] of THORN) if (Math.abs(P.x - tx) < 0.95 && P.y > a - 0.5 && P.y < b + 0.2 && P.stun <= 0) { release(false); P.vx = (P.x < tx ? -1 : 1) * 6.5; P.vy = 3; P.stun = 0.6; pick(T('ouch')); sh.flash(); buzz([60, 40, 60]); if (audio.on) audio.yelp(); }
-  if (P.y < WATER + 0.12) { release(false); G.combo = 0; P.sink = 1.0; P.vx = 0; P.vy = 0; G.falls++; G.wetT = 7; drops(); splash(P.x); pick(T('splash')); buzz(80); if (audio.on) audio.splash(); }
+  if (P.y < WATER + 0.12) { release(false); G.combo = 0; P.sink = 1.0; P.vx = 0; P.vy = 0; G.falls++; G.wetT = 7; flyDrops(P.x); splash(P.x); pick(T('splash')); buzz(80); if (audio.on) audio.splash(); }
 }
 function step(dt) {
   G.t += dt; const play = sh.mode === 'play', win = sh.mode === 'win'; RU.uTime.value = G.t; const st = sh.stick(), ix = play && P.stun <= 0 ? st.x : 0, iy = play ? st.y : 0; P.stun = Math.max(0, P.stun - dt);
@@ -524,7 +534,7 @@ function step(dt) {
   flies.forEach((f, i) => { const t = G.t * f.sp + f.ph, dart = Math.floor(t * 0.5), hx = Math.sin(dart * 12.9898) * 2.6, hz = Math.sin(dart * 78.233) * 1.4, k = sm(0, 0.25, (t * 0.5) % 1), px2 = Math.sin((dart - 1) * 12.9898) * 2.6, pz2 = Math.sin((dart - 1) * 78.233) * 1.4, x = f.x + lerp(px2, hx, k), z = f.z + lerp(pz2, hz, k), y = f.y + Math.sin(t * 2.1) * 0.25;
     E3.set(0, Math.atan2(-(hz - pz2), hx - px2), 0); Q.setFromEuler(E3); flyB.setMatrixAt(i, M4.compose(V.set(x, y, z), Q, ONE)); E3.set(Math.sin(G.t * 70 + i) * 0.5, E3.y, 0); Q.setFromEuler(E3); flyW.setMatrixAt(i, M4.compose(V, Q, ONE)); }); flyB.instanceMatrix.needsUpdate = true; flyW.instanceMatrix.needsUpdate = true;
   { const u = fish.userData; u.t += dt; if (u.t > u.next) { u.t = 0; u.next = 3 + Math.random() * 5; u.x = camera.position.x + (Math.random() - 0.5) * 22; u.z = -1.8 - Math.random() * 4; u.d = Math.random() < 0.5 ? 1 : -1; wave(u.x, u.z, 1.1); } const k = u.t / 0.75; fish.visible = k < 1; if (k < 1) { fish.position.set(u.x + u.d * k * 1.5, Math.sin(Math.PI * k) * 0.95 - 0.1, u.z); fish.rotation.set(0, u.d > 0 ? 0 : Math.PI, Math.cos(Math.PI * k) * 0.9); } else if (!u.done || u.done !== u.next) { u.done = u.next; wave(u.x + u.d * 1.5, u.z, 1.0); } }
-  stepLens(dt); if (swellM && swellM.visible) { G.swellT = (G.swellT || 0) - dt; if (!(G.swellT > 0)) swellM.visible = false; }
+  stepFly(dt); stepLens(dt); if (swellM && swellM.visible) { G.swellT = (G.swellT || 0) - dt; if (!(G.swellT > 0)) swellM.visible = false; }
   // ---- the storm over the long flight: rain, dark light, lightning
   { const cx = camera.position.x, st = play || win ? sm(178, 188, cx) * (1 - sm(240, 250, cx)) : 0; G.storm = st; stormU.value.x = st; G.flash = Math.max(0, G.flash - dt * 4.2); stormU.value.y = G.flash; rain.visible = st > 0.02; bolt.visible = G.flash > 0.5;
     if (st > 0.02) { rain.material.opacity = 0.5 * st; const d = rain.userData.d, t = G.t; for (let i = 0; i < d.length; i++) { const q = d[i], x = cx - 23 + ((q[0] - t * 3) % 46 + 46) % 46, y = 17 - ((q[1] + t * 27 * q[3]) % 18), o = i * 6; rainP[o] = x; rainP[o + 1] = y; rainP[o + 2] = q[2]; rainP[o + 3] = x + 0.1; rainP[o + 4] = y + 0.85; rainP[o + 5] = q[2]; } rain.geometry.attributes.position.needsUpdate = true;
