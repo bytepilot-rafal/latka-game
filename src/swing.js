@@ -17,10 +17,11 @@ const TXT = {
   pl: {
     over: 'Poziom 11', title: 'Smycz nad bagnem', start: 'Hop!', again: 'Jeszcze raz', menu: 'Menu',
     story: 'Staś czeka w domku na drzewie po drugiej stronie bagna. Ścieżki nie ma — jest tylko smycz! Zaczep ją o gałąź, rozhuśtaj się i puść w najwyższym punkcie.',
-    keys: 'Strzałki / AD — bieg i bujanie · Spacja — skok; w powietrzu przytrzymaj: smycz na gałąź, puść: lot · ↑ ↓ — krótsza / dłuższa smycz · M — muzyka',
-    keys_t: 'Lewy kciuk — bieg i bujanie (góra/dół: długość smyczy) · Łapka — skok; w powietrzu przytrzymaj: smycz, puść: lot',
+    keys: 'Strzałki / AD — bieg i bujanie · ↑ — skok · Spacja (przytrzymaj) — smycz na gałąź, puść: lot · na smyczy ↑ ↓ — krótsza / dłuższa · M — muzyka',
+    keys_t: 'Lewy kciuk — bieg i bujanie, w górę: skok (na smyczy góra/dół: długość) · Łapka (przytrzymaj) — smycz na gałąź, puść: lot',
     count: (n, m, f) => `Kości: ${n}/${m} · chlupnięcia: ${f}`,
-    h_start: 'Biegnij w prawo i skocz (Spacja). W powietrzu przytrzymaj Spację — smycz złapie świecącą gałąź.', h_start_t: 'Biegnij w prawo i skocz (łapka). W powietrzu przytrzymaj łapkę — smycz złapie świecącą gałąź.',
+    h_start: 'Biegnij w prawo i skocz strzałką ↑. Potem przytrzymaj Spację — smycz złapie świecącą gałąź.', h_start_t: 'Biegnij w prawo i skocz (kciuk w górę). Potem przytrzymaj łapkę — smycz złapie świecącą gałąź.',
+    h_grab: 'Teraz przytrzymaj Spację — smycz poleci do świecącej gałęzi.', h_grab_t: 'Teraz przytrzymaj łapkę — smycz poleci do świecącej gałęzi.',
     h_swing: 'Bujaj się strzałkami w lewo i prawo. Puść, gdy lecisz do przodu i w górę!', h_swing_t: 'Bujaj się kciukiem w lewo i prawo. Puść, gdy lecisz do przodu i w górę!',
     h_chain: 'W locie złap następną gałąź — przytrzymaj znowu.', h_reel: '↑ skraca smycz (wyżej i szybciej), ↓ wydłuża (niżej).',
     h_dry: 'Szara, sucha gałąź pęknie po chwili. Nie wiś na niej długo!', h_pad: 'Liść lilii tonie pod łapami — nie stój, skacz dalej!', h_shroom: 'Muchomor sprężynuje! Wskocz na kapelusz.',
@@ -32,10 +33,11 @@ const TXT = {
   en: {
     over: 'Level 11', title: 'Leash over the swamp', start: 'Hop!', again: 'Again', menu: 'Menu',
     story: 'Staś is waiting in the tree house on the far side of the swamp. There is no path — only the leash! Hook it on a branch, swing, and let go at the top.',
-    keys: 'Arrows / AD — run and swing · Space — jump; in the air hold: leash on a branch, release: fly · ↑ ↓ — shorter / longer leash · M — music',
-    keys_t: 'Left thumb — run and swing (up/down: leash length) · Paw — jump; in the air hold: leash, release: fly',
+    keys: 'Arrows / AD — run and swing · ↑ — jump · Space (hold) — leash on a branch, release: fly · on the leash ↑ ↓ — shorter / longer · M — music',
+    keys_t: 'Left thumb — run and swing, up: jump (on the leash up/down: length) · Paw (hold) — leash on a branch, release: fly',
     count: (n, m, f) => `Bones: ${n}/${m} · splashes: ${f}`,
-    h_start: 'Run right and jump (Space). In the air hold Space — the leash grabs the glowing branch.', h_start_t: 'Run right and jump (paw). In the air hold the paw — the leash grabs the glowing branch.',
+    h_start: 'Run right and jump with ↑. Then hold Space — the leash grabs the glowing branch.', h_start_t: 'Run right and jump (thumb up). Then hold the paw — the leash grabs the glowing branch.',
+    h_grab: 'Now hold Space — the leash flies to the glowing branch.', h_grab_t: 'Now hold the paw — the leash flies to the glowing branch.',
     h_swing: 'Swing with the left and right arrows. Let go while flying forwards and up!', h_swing_t: 'Swing with your thumb left and right. Let go while flying forwards and up!',
     h_chain: 'In flight, grab the next branch — hold again.', h_reel: '↑ shortens the leash (higher and faster), ↓ lengthens it (lower).',
     h_dry: 'A grey dry branch cracks after a moment. Do not hang on it for long!', h_pad: 'A lily pad sinks under her paws — do not stand, keep jumping!', h_shroom: 'The toadstool is springy! Jump on the cap.',
@@ -74,6 +76,15 @@ const bonesAt = [];
 const G = { t: 0, time: 0, bones: 0, falls: 0, endT: 0, zone: -1, combo: 0, best: 0 };
 const P = { x: 0, y: 1, vx: 0, vy: 0, on: 0, pad: -1, rope: -1, L: 0, face: 1, cp: 0, stun: 0, sink: 0, ropeK: 0, air: 0, last: -1, lastT: 0, hung: 0, want: 0 };
 const anch = ANCH.map(([x, y, k], i) => ({ x, y, x0: x, len: VTOP - y, dry: k === 1, vine: k === 2, ph: i * 1.7, t: 0, dead: 0, g: null })), pads = PADS.map((x) => ({ x, s: 0, m: null })), shrooms = SHROOM.map(([x, y]) => ({ x, y: y + 0.75, k: 0, m: null })), bones = bonesAt.map(([x, y]) => ({ x, y, got: false }));
+const uRefl = { value: null }, uReflM = { value: new THREE.Matrix4() }, uReflK = { value: 0 }, uRing = { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, -99, 0)) }, reflClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)], noClip = [], noRefl = [];
+let reflRT = null, reflCam = null, ringI = 0;
+function renderRefl() {                                         // the wood upside down, for the water to show
+  if (!reflRT) return; camera.updateMatrixWorld(); camera.getWorldDirection(V); reflCam.position.set(camera.position.x, -camera.position.y, camera.position.z); reflCam.up.set(0, 1, 0);
+  reflCam.lookAt(reflCam.position.x + V.x, reflCam.position.y - V.y, reflCam.position.z + V.z); reflCam.projectionMatrix.copy(camera.projectionMatrix); reflCam.updateMatrixWorld(); reflCam.matrixWorldInverse.copy(reflCam.matrixWorld).invert();
+  uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
+  const vis = noRefl.map((o) => o.visible); for (const o of noRefl) o.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = reflClip;
+  renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam); renderer.setRenderTarget(null); renderer.clippingPlanes = noClip; renderer.shadowMap.autoUpdate = au; noRefl.forEach((o, i) => { o.visible = vis[i]; });
+}
 let RU, tex, dog, outer, inner, blob, leash, ring, boneMesh, pFx, pGlow, stas, sun, hemi, lamps = [], rings = [], target = -1;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), look = new THREE.Vector3(), SUN = new THREE.Vector3(-0.35, 0.62, 0.45).normalize();
 
@@ -85,8 +96,27 @@ const dryCol = (x, y, z) => mulC(dry, 0.75 + 0.4 * fbm(x * 4 + z * 3, y * 4, 2, 
 function buildWorld() {
   const R = rng(11), woodM = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), RU, { grain: 0.7, gs: 2 });
   // water
-  const wm = waterMat(RU, { color: 0x34481c, flow: 0.25, scale: 1.4, strength: 0.16 }); wm.roughness = 0.14; wm.metalness = 0.1; wm.envMapIntensity = 0.18;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 160).rotateX(-Math.PI / 2), wm); water.position.set(170, WATER, -50); water.receiveShadow = true; scene.add(water);
+  // the swamp: dark peaty water that mirrors the wood (a second, mirrored render where the machine can afford it), slow
+  // ripples, rafts of duckweed that do not shine, a paler shallow rim round the islands
+  const wm = waterMat(RU, { color: 0x1c2a14, flow: 0.22, scale: 1.3, strength: 0.11 }), wbase = wm.onBeforeCompile; wm.roughness = 0.07; wm.metalness = 0; wm.envMapIntensity = 0.5;
+  const isles = PLAT.slice(0, -1).map(([x0, x1]) => new THREE.Vector3((x0 + x1) / 2, (x1 - x0) / 2 + 0.5, Math.min(3.2, ((x1 - x0) / 2 + 0.5) * 0.9)));
+  wm.onBeforeCompile = (sd) => { wbase(sd); sd.uniforms.uRefl = uRefl; sd.uniforms.uReflM = uReflM; sd.uniforms.uReflK = uReflK; sd.uniforms.uIsle = { value: isles }; sd.uniforms.uRing = uRing;
+    sd.vertexShader = sd.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uReflM; varying vec4 vRefl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRefl = uReflM * modelMatrix * vec4(position, 1.0);');
+    sd.fragmentShader = sd.fragmentShader.replace('uniform float uTime;', `uniform float uTime; uniform sampler2D uRefl; uniform float uReflK; uniform vec3 uIsle[${isles.length}]; uniform vec4 uRing[6]; varying vec4 vRefl; vec2 gN2; float gDuck, gShore;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float sh = 9.0; for (int i = 0; i < ${isles.length}; i++) { vec2 q = (vWp.xz - vec2(uIsle[i].x, -0.4)) / uIsle[i].yz; sh = min(sh, (length(q) - 1.0) * min(uIsle[i].y, uIsle[i].z)); } gShore = 1.0 - smoothstep(0.0, 1.6, sh);
+        float big = texture2D(uCloud, vWp.xz * 0.021 + vec2(0.3, 0.1)).r, mid = texture2D(uCloud, vWp.xz * 0.09 + uTime * vec2(0.0015, 0.001)).r, fine = texture2D(uDetail, vWp.xz * 0.9 + uTime * vec2(0.004, 0.002)).r;
+        gDuck = smoothstep(0.5, 0.62, big * 0.6 + mid * 0.5 + gShore * 0.16) * smoothstep(0.3, 0.52, fine);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.6 * big), vec3(0.2, 0.19, 0.07), gShore * 0.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.28, 0.06) * (0.7 + 0.6 * fine), gDuck); }`)
+      .replace('normal = normalize((viewMatrix', `{ for (int i = 0; i < 6; i++) { vec2 dv = vWp.xz - uRing[i].xy; float l = length(dv), age = uTime - uRing[i].z, w = sin((l - age * 2.2) * 7.0) * exp(-age * 1.6) * smoothstep(age * 2.2 + 0.4, age * 2.2 - 0.3, l) * uRing[i].w / (1.0 + l); n2 += dv / max(l, 0.05) * w * 0.5; } n2 *= 1.0 - gDuck * 0.8; gN2 = n2; } normal = normalize((viewMatrix`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, gDuck);')
+      .replace('#include <opaque_fragment>', `{ float fr = 0.06 + 0.94 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
+        if (uReflK > 0.0) { vec2 ruv = vRefl.xy / vRefl.w + gN2 * 0.16; vec3 rc = texture2D(uRefl, clamp(ruv, 0.003, 0.997)).rgb; outgoingLight = mix(outgoingLight, rc * vec3(0.84, 0.9, 0.8), clamp(fr * 1.25 + 0.16, 0.0, 0.94) * (1.0 - gDuck * 0.92) * uReflK); }
+        outgoingLight *= 1.0 - gShore * 0.12; }
+#include <opaque_fragment>`); };
+  wm.customProgramCacheKey = () => 'swampwater';
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 160).rotateX(-Math.PI / 2), wm); water.position.set(170, WATER, -50); water.receiveShadow = true; scene.add(water); noRefl.push(water);
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(620, 160).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1408 })); bed.position.set(170, -1.2, -50); scene.add(bed);
   // islands: a flat-topped mound with a grassy cap and muddy sides
   const isl = [];
@@ -164,7 +194,8 @@ function buildActors() {
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfe0c0, transparent: true, opacity: 0, depthWrite: false })); m.position.y = 0.04; scene.add(m); rings.push({ m, t: 9 }); }
   pFx = new Particles(700, false); pGlow = new Particles(500, true); scene.add(pFx.mesh, pGlow.mesh);
 }
-const splash = (x, n = 26) => { for (let i = 0; i < n; i++) pFx.spawn(x + (Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, (Math.random() - 0.5) * 2, 0.9, 0.12, 0.03, 0.62, 0.72, 0.5, 0.9, 14, 0.3); const r = rings.reduce((a, b) => (a.t > b.t ? a : b)); r.t = 0; r.m.position.x = x; r.m.position.z = 0; };
+const splash = (x, n = 26) => { for (let i = 0; i < n; i++) pFx.spawn(x + (Math.random() - 0.5) * 0.6, 0.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, (Math.random() - 0.5) * 2, 0.9, 0.12, 0.03, 0.62, 0.72, 0.5, 0.9, 14, 0.3); const r = rings.reduce((a, b) => (a.t > b.t ? a : b)); r.t = 0; r.m.position.x = x; r.m.position.z = 0; wave(x, 0, n > 10 ? 1.6 : 0.7); };
+const wave = (x, z, a) => { ringI = (ringI + 1) % 6; uRing.value[ringI].set(x, z, G.t, a); };
 
 // ------------------------------------------------------------------ flow
 function hud() { sh.set('nCount', T('count', G.bones, bones.length, G.falls)); sh.set('nSub', sh.clock(G.time)); const a = Math.round(clamp((P.x / END) * 100, 0, 100)); if (hud.a !== a) { hud.a = a; $('nBar').style.width = a + '%'; } }
@@ -183,10 +214,11 @@ function best() {                                               // the branch th
   anch.forEach((a, i) => { if (a.dead > 0) return; const dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy); if (d > REACH || dy < 1.4) return; const s = d + (dx * dir < -1.2 ? 8 : 0) - (dx * dir > 0 ? 1.5 : 0) + (i === P.last && G.t - P.lastT < 0.5 ? 6 : 0); if (s < bs) { bs = s; bi = i; } });
   return bi;
 }
+function jump() { if (sh.mode !== 'play' || P.stun > 0 || P.sink > 0 || !(P.on >= 0 || P.pad >= 0 || P.air < 0.09)) return false; P.vy = JUMP; P.on = -1; P.pad = -1; P.air = 1; if (audio.on) audio.jump(); hint('h_grab'); return true; }
 function press(buffered = false) {
   if (sh.mode !== 'play' || P.stun > 0 || P.sink > 0) return;
-  if (P.on >= 0 || P.pad >= 0 || P.air < 0.09) { P.vy = JUMP; P.on = -1; P.pad = -1; P.air = 1; if (audio.on) audio.jump(); hint('h_swing'); return; }
-  const i = best(); if (i < 0) { if (!buffered) { P.want = 0.45; } return; }
+  if (!buffered && jump()) { P.want = 0.9; P.wantJ = true; return; }
+  const i = best(); if (i < 0) { if (!buffered) { P.want = 0.45; P.wantJ = false; } return; }
   P.want = 0; const a = anch[i]; P.rope = i; P.L = clamp(Math.hypot(a.x - P.x, a.y - P.y), 2.4, REACH); P.ropeK = 0; P.hung = 0; G.combo++; G.best = Math.max(G.best, G.combo); if (G.combo >= 2) pick(T('combo', G.combo), 1.2); if (audio.on) { audio.whoosh(); audio.tone(660 * Math.pow(1.06, Math.min(12, G.combo)), 0.07, 'triangle', 0.09, 1.4, 0.07); } buzz(15); if (a.dry) hint('h_dry'); else if (i >= 1) hint('h_reel');
 }
 function release(boost = true) {
@@ -205,7 +237,7 @@ function physics(dt, ix, iy) {
     if (P.on >= 0) for (const m of shrooms) if (Math.abs(P.x - m.x) < 0.7 && Math.abs(m.y - 0.75 - P.y) < 0.2) { P.on = -1; P.air = 1; bounce(m); }
     return;
   }
-  P.air += dt; P.vy -= GRAV * dt; if (P.want > 0 && P.rope < 0) { P.want -= dt; if (held) press(true); else P.want = 0; if (P.want <= 0 && P.want > -1 && P.rope < 0) { P.want = -2; hint('h_miss'); if (audio.on) audio.tone(180, 0.08, 'square', 0.05); } }
+  P.air += dt; P.vy -= GRAV * dt; if (P.want > 0 && P.rope < 0) { P.want -= dt; if (!held) P.want = 0; else if (!P.wantJ || P.vy < 2.5) press(true); if (P.want <= 0 && P.want > -1 && P.rope < 0 && held && !P.wantJ) { P.want = -2; hint('h_miss'); if (audio.on) audio.tone(180, 0.08, 'square', 0.05); } }
   if (P.rope >= 0) {
     const a = anch[P.rope]; P.vx += ix * 8.5 * dt; P.L = clamp(P.L - iy * 4 * dt, 2.4, REACH); P.vx *= 1 - 0.12 * dt; P.vy *= 1 - 0.12 * dt; P.x += P.vx * dt; P.y += P.vy * dt;
     const dx = P.x - a.x, dy = P.y - a.y, d = Math.hypot(dx, dy); if (d > P.L) { const nx = dx / d, ny = dy / d, vr = P.vx * nx + P.vy * ny; P.x = a.x + nx * P.L; P.y = a.y + ny * P.L; if (vr > 0) { P.vx -= vr * nx; P.vy -= vr * ny; } }
@@ -226,6 +258,7 @@ function physics(dt, ix, iy) {
 }
 function step(dt) {
   G.t += dt; const play = sh.mode === 'play', win = sh.mode === 'win'; RU.uTime.value = G.t; const st = sh.stick(), ix = play && P.stun <= 0 ? st.x : 0, iy = play ? st.y : 0; P.stun = Math.max(0, P.stun - dt);
+  { const up = play && st.y > 0.55; if (up && !P.upPrev) jump(); P.upPrev = up; }
   if (play) { G.time += dt; if (P.sink > 0) { P.sink -= dt; P.y -= dt * 0.9; if (P.sink <= 0) toCp(); } else { const n = Math.max(1, Math.ceil(dt / 0.009)); for (let i = 0; i < n && sh.mode === 'play' && P.sink <= 0; i++) physics(dt / n, ix, iy); }
     for (const b of bones) if (!b.got && Math.abs(b.x - P.x) < 1.0 && Math.abs(b.y - P.y - 0.4) < 1.1) { b.got = true; G.bones++; if (audio.on) audio.pickup('bone'); for (let i = 0; i < 8; i++) pGlow.spawn(b.x, b.y, 0.2, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, 0, 0.5, 0.18, 0.02, 4, 3, 1, 1, 0, 1); }
     let z = 0; for (let i = 0; i < ZONES.length; i++) if (P.x >= ZONES[i]) z = i; if (z > G.zone && (P.on >= 0 || G.zone < 0)) { G.zone = z; sh.place(T('zoneK'), T('zones')[z]); }
@@ -259,7 +292,7 @@ function step(dt) {
   if (win) { G.endT += dt; P.vx = 0; if (Math.random() < dt * 30) pGlow.spawn(P.x + (Math.random() - 0.5) * 6, P.y + Math.random() * 4, 0.5, (Math.random() - 0.5), 1 + Math.random(), 0, 1.2, 0.2, 0.02, 4, 3 * Math.random() + 1, 1, 1, 1, 1); if (G.endT > 4.5 && $('end').classList.contains('hidden')) finish(); }
   // fireflies, midges over the water
   if (Math.random() < dt * 14) pGlow.spawn(camera.position.x + (Math.random() - 0.5) * 34, 0.4 + Math.random() * 9, -8 + Math.random() * 10, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 3.5, 0.02, 0.09, 2.2, 3.2, 0.7, 0.9, 0, 0);
-  if (Math.random() < dt * 0.6) { const r = rings.reduce((q, b) => (q.t > b.t ? q : b)); r.t = 0.5; r.m.position.x = camera.position.x + (Math.random() - 0.5) * 24; r.m.position.z = -2 - Math.random() * 6; }
+  if (Math.random() < dt * 0.6) { const r = rings.reduce((q, b) => (q.t > b.t ? q : b)); r.t = 0.5; r.m.position.x = camera.position.x + (Math.random() - 0.5) * 24; r.m.position.z = -2 - Math.random() * 6; wave(r.m.position.x, r.m.position.z, 0.5); }
   pFx.update(dt); pGlow.update(dt); hud();
   // ---- camera, light, sound
   const wide = Math.min(1, camera.aspect / 1.6), dist = 17 / wide;
@@ -279,6 +312,7 @@ async function boot() {
   sun = new THREE.DirectionalLight(0xffe2b0, 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 130; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe6c8, 0x3a4a2a, 0.75); scene.add(hemi);
   buildWorld(); buildActors(); reset(); sh.mode = 'title'; $('nAlert').querySelector('i').textContent = '🏠'; $('nAlert').className = 'ui warm'; $('flash').style.background = 'radial-gradient(ellipse at center, rgba(200,30,20,0) 40%, rgba(200,30,20,.55))';
+  if (!sh.isTouch) { reflRT = new THREE.WebGLRenderTarget(HQ ? 960 : 640, HQ ? 540 : 360, { type: THREE.HalfFloatType }); uRefl.value = reflRT.texture; uReflK.value = 1; reflCam = camera.clone(); noRefl.push(ring, blob, pFx.mesh, ...rings.map((q) => q.m)); const d0 = sh.draw; sh.draw = () => { renderRefl(); d0(); }; }
   step(0.016); renderer.compile(scene, camera); sh.draw();
   // a simple player for tests: runs, jumps at the edge, grabs the branch ahead and lets go on the way up
   const bot = () => { const k = sh.keys; k.ArrowRight = true; k.ArrowLeft = false; if (sh.mode !== 'play' || P.sink > 0) return;

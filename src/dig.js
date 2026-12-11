@@ -87,8 +87,8 @@ function generate() {
 // ------------------------------------------------------------------ state
 const G = { t: 0, time: 0, bones: 0, bis: 0, endT: 0, barkT: 9, barkCd: 0, zone: -1, scan: 0, partyT: 0 };
 const P = { cx: HOME, cy: -1, fx: HOME, fy: -1, ax: HOME, ay: -1, state: 'idle', t: 0, dur: 0, face: 1, tilt: 0, carry: -1, stamina: 100, stun: 0, noPick: 0, digX: 0, digY: 0, digT: 0, moved: 0 };
-const wob = new Map(), fallers = [], items = new Map(), moles = [];
-let RU, tex, dog, dh, blocks, aInfo, aEdge, lumps, pDirt, pGlow, stas, sun, hemi, dino = [], barrow, rope, mouth, lampGlow;
+const wob = new Map(), fallers = [], items = new Map(), moles = [], trail = new Float32Array(W * D), trailOn = new Set(), chunks = [];
+let debris, RU, tex, dog, dh, blocks, aInfo, aEdge, lumps, pDirt, pGlow, stas, sun, hemi, dino = [], barrow, rope, mouth, lampGlow;
 const M4 = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tmpV = new THREE.Vector3(), look = new THREE.Vector3(0, 0, 0), SUN = new THREE.Vector3(0.3, 0.75, 0.6).normalize();
 const wx = (cx) => cx - HOME, wy = (cy) => -cy - 0.5;
 
@@ -117,6 +117,9 @@ function buildBlocks() {
         else if (t < 4.5) { vec3 v2 = vor(uv * 9.0); col = mix(vec3(0.72, 0.58, 0.34), vec3(0.56, 0.42, 0.22), v2.z) * (0.75 + 0.4 * smoothstep(0.5, 0.1, v2.x)) * (0.9 + 0.2 * gr); col *= 0.92 + 0.12 * sin((uv.x + uv.y) * 22.0); }
         else { col = mix(vec3(0.15, 0.115, 0.14), vec3(0.085, 0.07, 0.1), smoothstep(0.35, 0.65, n1)) * (0.8 + 0.4 * n2) * (0.9 + 0.2 * gr); col = mix(col, vec3(0.3, 0.29, 0.32) * pl, peb * 0.8);
           vec3 v2 = vor(uv * 2.1 + 9.0); float cry = smoothstep(0.16, 0.05, v2.x) * step(0.8, v2.z); col = mix(col, vec3(0.3, 0.85, 0.95), cry); digGlow = cry * (0.5 + 0.5 * sin(v2.z * 90.0 + vWq.y)) * front; }
+        if (vInfo.w > 0.0) { float m = (1.0 - smoothstep(0.46, 0.62, length(vLp.xy) + (n2 - 0.5) * 0.28)) * smoothstep(0.0, 0.3, vInfo.w) * front; vec3 cr = vor(uv * 13.0 + 3.0); vec3 churn = col * (0.42 + 0.5 * smoothstep(0.05, 0.5, cr.x)) + col * 0.9 * step(0.72, cr.z) * smoothstep(0.3, 0.1, cr.x);
+          float rimT = smoothstep(0.3, 0.46, length(vLp.xy) + (n2 - 0.5) * 0.28) * m; col = mix(col, churn, m * 0.92); col *= 1.0 - rimT * 0.35; }
+        if (vInfo.y > 0.0) { vec3 ck = vor(uv * 3.3 + 11.0), ck2 = vor(uv * 7.0 + 5.0); float reach = smoothstep(vInfo.y * 0.95 + 0.12, vInfo.y * 0.95 - 0.1, length(vLp.xy)); float ln = max(smoothstep(0.02 + 0.07 * vInfo.y, 0.0, ck.y - ck.x), 0.6 * smoothstep(0.05 * vInfo.y, 0.0, ck2.y - ck2.x) * step(0.5, vInfo.y)); col = mix(col, col * 0.16, ln * reach * front); col *= 1.0 + 0.25 * vInfo.y * (ck.z - 0.4) * front; }
         float e = max(max(vEdge.x * smoothstep(-0.3, -0.5, vLp.x), vEdge.y * smoothstep(0.3, 0.5, vLp.x)), max(min(vEdge.z, 1.0) * smoothstep(0.3, 0.5, vLp.y), vEdge.w * smoothstep(-0.3, -0.5, vLp.y)));
         col = mix(col, col * 1.7 + 0.03, e * front * (0.45 + 0.5 * n2));
         if (vEdge.z > 1.5) { float g2 = smoothstep(0.3 - n2 * 0.22, 0.38, vLp.y); col = mix(col, vec3(0.17, 0.4, 0.08) * (0.7 + 0.6 * n2), g2); }
@@ -129,12 +132,15 @@ function buildBlocks() {
   // falling earth and boulders: lumpy stones, a handful of instances rebuilt when something moves
   const lg = new THREE.IcosahedronGeometry(0.5, 2), p = lg.attributes.position; for (let i = 0; i < p.count; i++) { tmpV.fromBufferAttribute(p, i); const k = 0.86 + 0.26 * fbm(tmpV.x * 2.1 + 4, tmpV.y * 2.1 + tmpV.z * 1.7, 2, 5); p.setXYZ(i, tmpV.x * k, tmpV.y * k * 0.94, tmpV.z * k * 1.25); } lg.computeVertexNormals();
   lumps = new THREE.InstancedMesh(lg, patchMat(new THREE.MeshStandardMaterial({ roughness: 0.9 }), RU, { grain: 0.8, gs: 3 }), 40); lumps.frustumCulled = false; lumps.castShadow = true; scene.add(lumps);
+  // what Łatka digs out breaks into clods that tumble away and crumble to nothing
+  { const dg = new THREE.DodecahedronGeometry(0.5, 0), q = dg.attributes.position; for (let i = 0; i < q.count; i++) { tmpV.fromBufferAttribute(q, i); const k = 0.75 + 0.5 * fbm(tmpV.x * 3.1 + 2, tmpV.y * 3.1 + tmpV.z * 2.3, 2, 9); q.setXYZ(i, tmpV.x * k * 1.25, tmpV.y * k * 0.8, tmpV.z * k); } dg.computeVertexNormals();
+    debris = new THREE.InstancedMesh(dg, patchMat(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), RU, { grain: 0.9, gs: 4 }), 160); debris.count = 0; debris.frustumCulled = false; debris.castShadow = true; scene.add(debris); debris.setColorAt(0, lumpCol); }
   // the back wall of the dig, seen through the tunnels
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, D + 4), patchMat(new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 1 }), RU, { grain: 1.4, gs: 2.5 })); back.position.set(0, -(D + 4) / 2 - 0.02, -0.79); scene.add(back);
 }
 function paint(x, y) {
   if (x < 0 || x >= W || y < 0 || y >= D) return; const i = y * W + x, t = grid[i];
-  blocks.setMatrixAt(i, t === AIR || t === BOULDER ? ZERO : M4.makeTranslation(wx(x), wy(y), 0)); aInfo.setXYZW(i, t, x, y, 0);
+  blocks.setMatrixAt(i, t === AIR || t === BOULDER ? ZERO : M4.makeTranslation(wx(x), wy(y), 0)); aInfo.setXYZW(i, t, 0, 0, trail[i]);
   aEdge.setXYZW(i, get(x - 1, y) === AIR ? 1 : 0, get(x + 1, y) === AIR ? 1 : 0, y === 0 ? 2 : get(x, y - 1) === AIR ? 1 : 0, get(x, y + 1) === AIR ? 1 : 0);
   blocks.instanceMatrix.needsUpdate = true; aInfo.needsUpdate = true; aEdge.needsUpdate = true;
 }
@@ -142,7 +148,19 @@ function setCell(x, y, t) {
   grid[y * W + x] = t; paint(x, y); paint(x - 1, y); paint(x + 1, y); paint(x, y - 1); paint(x, y + 1); lumpsDirty = true;
   const it = items.get(y * W + x); if (it) { it.free = t === AIR; place(it); }
 }
-let lumpsDirty = true; const lumpCol = new THREE.Color();
+let lumpsDirty = true; const lumpCol = new THREE.Color(), E3 = new THREE.Euler(), Q4 = new THREE.Quaternion(), S3 = new THREE.Vector3();
+const TINT = { 1: [0.36, 0.22, 0.12], 2: [0.52, 0.2, 0.1], 4: [0.68, 0.55, 0.32], 6: [0.17, 0.14, 0.18] };
+function shatter(cx, cy, t, dx, dy) {                          // the cell comes apart: a 3×3 of clods and some crumbs, thrown away from the paws
+  const c = TINT[t] || TINT[1]; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { if (chunks.length >= 160) return; const big = k === 0, ox = (i - 1) * 0.31 + (Math.random() - 0.5) * 0.1, oy = (j - 1) * 0.31 + (Math.random() - 0.5) * 0.1, b = 0.55 + Math.random() * 0.7;
+    chunks.push({ x: wx(cx) + ox, y: wy(cy) + oy, z: big ? 0.25 + Math.random() * 0.4 : 0.6 + Math.random() * 0.3, vx: dx * (1.2 + Math.random() * 2) + ox * 5 + (Math.random() - 0.5) * 1.5, vy: -dy * (1 + Math.random() * 2) + oy * 4 + 1.5 + Math.random() * 2.5, vz: 0.4 + Math.random() * 1.6, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, sp: (Math.random() - 0.5) * 16, s: big ? 0.17 + Math.random() * 0.09 : k === 1 ? 0.09 + Math.random() * 0.05 : 0.04 + Math.random() * 0.03, life: 0, max: (big ? 0.55 : 0.4) + Math.random() * 0.45, r: c[0] * b, g: c[1] * b, b: c[2] * b }); }
+}
+function stepChunks(dt) {
+  let n = 0; for (let i = chunks.length - 1; i >= 0; i--) { const q = chunks[i]; q.life += dt; if (q.life >= q.max) { chunks.splice(i, 1); continue; } q.vy -= 15 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rx += q.sp * dt; q.rz += q.sp * 0.7 * dt;
+    const fy = Math.floor(-q.y), fx2 = Math.round(q.x + HOME); if (q.vy < 0 && get(fx2, fy + 1) !== AIR && -q.y - fy > 1 - q.s * 0.5 - 0.02) { q.y = -(fy + 1 - q.s * 0.5); q.vy *= -0.3; q.vx *= 0.6; q.sp *= 0.5; }
+    const k = q.s * sm(1, 0.55, q.life / q.max) * sm(0, 0.06, q.life + 0.03); debris.setMatrixAt(n, M4.compose(tmpV.set(q.x, q.y, q.z), Q4.setFromEuler(E3.set(q.rx, q.ry, q.rz)), S3.set(k, k, k))); debris.setColorAt(n, lumpCol.setRGB(q.r, q.g, q.b)); n++; }
+  if (n || debris.count) { debris.count = n; debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true; }
+  for (const i of trailOn) { trail[i] = Math.max(0, trail[i] - dt / 7); if (grid[i] === AIR) trail[i] = 0; aInfo.setW(i, trail[i]); if (trail[i] <= 0) trailOn.delete(i); aInfo.needsUpdate = true; }
+}
 function drawLumps() {
   let n = 0; const put = (x, y, r, col, rot) => { if (n >= 40) return; M4.makeRotationZ(rot).scale(tmpV.set(r, r, r)).setPosition(x, y, 0); lumps.setMatrixAt(n, M4); lumps.setColorAt(n, lumpCol.setHex(col)); n++; };
   for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (grid[y * W + x] === BOULDER) { const w = wob.get(y * W + x); put(wx(x) + (w !== undefined ? Math.sin(G.t * 50) * 0.04 : 0), wy(y) - 0.03, 0.98, 0x8d8a86, (x * 7 + y * 3) % 6); }
@@ -184,10 +202,19 @@ function buildItems() {
   const sign = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.66, 0.05), new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.85 })); sign.position.set(-2.4, 1.25, -1.4); scene.add(sign);
 }
 function buildMole() {
-  const g = new THREE.Group(), fur = hexC(0x3a3136), pink = hexC(0xe59a94);
-  part([loft([[-0.3, 0.2, 0.1, 0.11], [-0.18, 0.21, 0.19, 0.19], [0.05, 0.21, 0.2, 0.2], [0.22, 0.19, 0.14, 0.14], [0.36, 0.16, 0.06, 0.06]], (t, x, y, z) => mulC(fur, 0.8 + 0.5 * clamp(t, 0, 1)), 12), ball(0.045, 1, 1, 1, 0, 0.16, 0.4, pink, 8, 6),
-    ...[-1, 1].flatMap((s) => [ball(0.1, 1.1, 0.35, 1.3, s * 0.2, 0.08, 0.2, pink, 8, 6), ball(0.07, 1, 0.35, 1.2, s * 0.17, 0.05, -0.2, pink, 6, 5), ball(0.018, 1, 1, 1, s * 0.07, 0.25, 0.3, () => [0.02, 0.02, 0.02], 5, 4)])], g);
-  g.scale.setScalar(1.25); return g;
+  // a velvet-black mole: a plump body with a paler belly, a pink pointed snout with whiskers, bead eyes, broad pink
+  // spade paws with pale claws (they paddle while it digs), small hind feet and a stub of a tail
+  const g = new THREE.Group(), body = new THREE.Group(), fur = hexC(0x2f262c), belly = hexC(0x5d4c53), pink = hexC(0xf0a39c), claw = hexC(0xf3e6cf), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+  const furCol = (t, x, y, z) => { const st = 0.82 + 0.36 * fbm(x * 30 + z * 4, y * 30 + z * 22, 2, 3), bl = sm(0.16, 0.04, y) * 0.8, sn = sm(0.36, 0.46, z); return mixC(mulC(mixC(fur, belly, bl), st * (0.85 + 0.35 * clamp(t, 0, 1))), pink, sn); };
+  const geos = [loft([[-0.36, 0.17, 0.05, 0.06], [-0.3, 0.19, 0.13, 0.13], [-0.16, 0.215, 0.2, 0.195], [0.02, 0.22, 0.215, 0.2], [0.18, 0.205, 0.185, 0.175], [0.3, 0.185, 0.13, 0.125], [0.39, 0.165, 0.075, 0.07], [0.47, 0.15, 0.04, 0.036], [0.52, 0.145, 0.022, 0.02]], furCol, 18),
+    ball(0.027, 1, 1, 1, 0, 0.15, 0.535, () => hexC(0xd8605e), 8, 6), prim(new THREE.CylinderGeometry(0.02, 0.007, 0.17, 6).rotateX(Math.PI / 2 + 0.3).translate(0, 0.14, -0.42), () => pink)];
+  for (const sd of [-1, 1]) { geos.push(ball(0.021, 1, 1, 1, sd * 0.072, 0.232, 0.345, () => [0.01, 0.01, 0.012], 8, 6), ball(0.007, 1, 1, 1, sd * 0.079, 0.241, 0.36, () => [1.6, 1.6, 1.6], 5, 4), ball(0.034, 1, 0.8, 0.6, sd * 0.13, 0.25, 0.2, (x, y, z) => mulC(belly, 0.8), 6, 5));
+    for (let k = 0; k < 3; k++) geos.push(prim(new THREE.CylinderGeometry(0.003, 0.002, 0.15, 4).rotateZ(Math.PI / 2 + sd * (k - 1) * 0.35).rotateY(sd * -0.5).translate(sd * 0.085, 0.145 + (k - 1) * 0.012, 0.47), () => [0.85, 0.8, 0.76]));
+    geos.push(ball(0.06, 1, 0.4, 1.5, sd * 0.15, 0.035, -0.2, () => pink, 8, 5)); for (let k = 0; k < 3; k++) geos.push(prim(new THREE.ConeGeometry(0.011, 0.045, 5).rotateX(Math.PI / 2).translate(sd * 0.15 + (k - 1) * 0.03, 0.03, -0.1), () => claw)); }
+  part(geos, body, 0, 0, 0, mat);
+  const paws = [-1, 1].map((sd) => { const q = [ball(0.1, 1.15, 0.3, 1.2, 0, 0, 0.09, (x, y, z) => mulC(pink, 0.85 + y * 3 + z), 10, 6)]; for (let k = 0; k < 4; k++) q.push(prim(new THREE.ConeGeometry(0.016, 0.085, 6).rotateX(Math.PI / 2 - 0.15).rotateY((k - 1.5) * 0.3).translate((k - 1.5) * 0.055, 0, 0.215 - Math.abs(k - 1.5) * 0.02), () => claw));
+    const m = part(q, body, sd * 0.2, 0.08, 0.2, mat); m.rotation.y = sd * 0.55; m.userData.s = sd; return m; });
+  g.add(body); g.userData = { body, paws }; g.scale.setScalar(1.35); return g;
 }
 
 // ------------------------------------------------------------------ the garden above
@@ -221,7 +248,7 @@ function hud() {
   const a = Math.round(clamp(P.stamina, 0, 100) / 4) * 4; if (hud.a !== a) { hud.a = a; $('nBar').style.width = a + '%'; $('nAlert').className = 'ui' + (a < 25 ? ' hot' : ' warm'); }
 }
 function reset() {
-  grid.set(start); for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) paint(x, y); wob.clear(); fallers.length = 0; lumpsDirty = true;
+  grid.set(start); trail.fill(0); trailOn.clear(); chunks.length = 0; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) paint(x, y); wob.clear(); fallers.length = 0; lumpsDirty = true;
   Object.assign(G, { t: 0, time: 0, bones: 0, bis: 0, endT: 0, barkT: 9, barkCd: 0, zone: -1, scan: 0, partyT: 0 });
   Object.assign(P, { cx: HOME, cy: -1, fx: HOME, fy: -1, state: 'idle', t: 0, face: 1, tilt: 0, carry: -1, stamina: 100, stun: 0, noPick: 0, digT: 0, moved: 0 });
   const all = [...items.values()]; items.clear(); for (const it of all) { it.i = it.home; it.free = false; it.gone = false; it.m.visible = true; items.set(it.i, it); place(it); }
@@ -281,7 +308,9 @@ function stepMoles(dt, play) {
         if (was && (ox !== P.cx || oy !== P.cy) && Math.hypot(ox - P.cx, oy - P.cy) > 1.5 && Math.random() < 0.55 && !items.has(oy * W + ox) && !moles.some((q) => q !== m && q.cx === ox && q.cy === oy)) { setCell(ox, oy, LOOSE); dirt(wx(ox), wy(oy), 5, LOOSE, 1.5); } }   // a molehill left in the tunnel
       else { m.t = 0; m.dur = 0.5; m.ax = m.cx; m.ay = m.cy; }
     }
-    const inAir = get(Math.round(m.fx), Math.round(m.fy)) === AIR; m.g.position.set(wx(m.fx), wy(m.fy) - (inAir ? 0.5 : 0.22), inAir ? 0.15 : 0.92); m.g.rotation.y = (m.dx > 0 ? 1 : m.dx < 0 ? -1 : 0.3) * Math.PI / 2 * (inAir ? 1 : 0.55); m.g.rotation.z = inAir ? 0 : Math.sin(G.t * 9 + m.hx) * 0.12; m.g.scale.setScalar(inAir ? 1.25 : 1.0);
+    const inAir = get(Math.round(m.fx), Math.round(m.fy)) === AIR; m.g.position.set(wx(m.fx), wy(m.fy) - (inAir ? 0.5 : 0.22), inAir ? 0.15 : 0.92); if (m.dx) m.face = m.dx; const yaw = (m.face || 1) * Math.PI / 2 * (inAir ? 1 : 0.6), u = m.g.userData; m.g.rotation.y += (yaw - m.g.rotation.y) * Math.min(1, dt * 10); u.body.rotation.x += ((inAir ? 0 : m.dy * 1.0) - u.body.rotation.x) * Math.min(1, dt * 8); u.body.rotation.z = inAir ? 0 : Math.sin(G.t * 9 + m.hx) * 0.1; m.g.scale.setScalar(inAir ? 1.35 : 1.1);
+    for (const pw of u.paws) { const sw = Math.sin(G.t * (inAir ? 9 : 16) + (pw.userData.s > 0 ? 0 : Math.PI)); pw.rotation.y = pw.userData.s * (0.55 + (inAir ? 0.2 : 0.55) * sw); pw.position.z = 0.2 + (inAir ? 0.03 : 0.07) * sw; }
+    if (!inAir) { const ti = Math.round(m.fy) * W + Math.round(m.fx); if (diggable(grid[ti])) { trail[ti] = 1; trailOn.add(ti); } }
     if (!inAir && Math.random() < dt * 8) dirt(wx(m.fx), wy(m.fy), 1, get(Math.round(m.fx), Math.round(m.fy)), 1);
     if (play && Math.hypot(m.fx - P.fx, m.fy - P.fy) < 6) hint('h_mole');
     if (play && m.flee <= 0 && P.stun <= 0 && P.state !== 'rope' && Math.hypot(m.fx - P.fx, m.fy - P.fy) < 0.6) { m.flee = 5; if (P.carry >= 0) { drop(); hurt(8, T('moleHit'), 0.7); } else hurt(8, T('ouch'), 0.5); }
@@ -312,8 +341,8 @@ function step(dt) {
     if (P.t >= 1) { P.fx = P.cx; P.fy = P.cy; P.state = 'idle'; P.tilt = 0; arrive(); }
   } else if (P.state === 'dig') {
     P.t += dt / P.dur; speed = 7; const t = get(P.digX, P.digY); if (Math.random() < dt * 40) dirt(lerp(wx(P.cx), wx(P.digX), 0.6), lerp(wy(P.cy), wy(P.digY), 0.6), 1, t); stepAcc -= dt * 9; if (stepAcc <= 0 && audio.on) { stepAcc = 1; audio.burst(500 + Math.random() * 300, 0.8, 0.07, t === CLAY ? 0.16 : 0.1, 'bandpass'); }
-    if (diggable(t) && P.t < 1) { const k = 1 - 0.3 * P.t; blocks.setMatrixAt(P.digY * W + P.digX, M4.makeScale(k, k, 1).setPosition(wx(P.digX) + Math.sin(G.t * 70) * 0.02 + (P.digX - P.cx) * 0.15 * P.t, wy(P.digY) - (P.digY - P.cy) * 0.15 * P.t, 0)); blocks.instanceMatrix.needsUpdate = true; }
-    if (!diggable(t)) P.state = 'idle'; else if (P.t >= 1) { P.stamina -= HARD[t][1]; dirt(wx(P.digX), wy(P.digY), 9, t); setCell(P.digX, P.digY, AIR); P.state = 'idle'; if (Math.abs(ix) < 0.4 && Math.abs(iy) < 0.4) P.tilt = 0; }
+    if (diggable(t) && P.t < 1) { const di = P.digY * W + P.digX, a = 0.012 + 0.03 * P.t; blocks.setMatrixAt(di, M4.makeTranslation(wx(P.digX) + Math.sin(G.t * 83) * a, wy(P.digY) + Math.cos(G.t * 71) * a * 0.6, 0)); blocks.instanceMatrix.needsUpdate = true; aInfo.setY(di, Math.min(1, P.t)); aInfo.needsUpdate = true; }
+    if (!diggable(t)) { P.state = 'idle'; paint(P.digX, P.digY); } else if (P.t >= 1) { P.stamina -= HARD[t][1]; dirt(wx(P.digX), wy(P.digY), 7, t); shatter(P.digX, P.digY, t, P.digX - P.cx, P.digY - P.cy); G.shake = Math.max(G.shake || 0, 0.06); if (audio.on) audio.burst(160, 1.2, 0.12, 0.22, 'lowpass'); setCell(P.digX, P.digY, AIR); P.state = 'idle'; if (Math.abs(ix) < 0.4 && Math.abs(iy) < 0.4) P.tilt = 0; }
   } else if (P.state === 'rope') {                             // hauled up the shaft she is in, then set down by the hole
     P.t += dt; const up = clamp(P.t / 1.6, 0, 1); P.fy = lerp(P.ay, -1, sm(0, 1, up)); if (P.t > 1.6) P.fx = lerp(P.ax, P.ropeX, sm(1.6, 2.4, P.t)); rope.visible = true; rope.position.set(wx(P.fx), 6, 0); rope.scale.y = 6 - (wy(P.fy) - 0.1);
     if (P.t >= 2.4) { P.cx = P.ropeX; P.cy = -1; P.fx = P.cx; P.fy = -1; P.state = 'idle'; rope.visible = false; }
@@ -333,7 +362,7 @@ function step(dt) {
   const deep = sm(0.5, 9, P.fy); if (dog.light) { dog.light.intensity = deep * 9; dog.light.distance = 9; } lampGlow.intensity = deep * 5; lampGlow.position.set(wx(P.fx), wy(P.fy), 1.6);
   // ---- things in the cells
   for (const it of items.values()) { if (it.free) { it.m.position.y = wy((it.i / W) | 0) - 0.2 + Math.abs(Math.sin(G.t * 2.4 + it.i)) * 0.1; it.m.rotation.y = Math.sin(G.t * 1.5 + it.i) * 0.5; } else if (it.kind === 'bone' && Math.random() < dt * 5 && Math.abs(((it.i / W) | 0) - P.fy) < 9) pGlow.spawn(wx(it.i % W) + (Math.random() - 0.5) * 0.9, wy((it.i / W) | 0) + (Math.random() - 0.5) * 0.9, 0.95, 0, 0.2, 0, 0.9, 0.02, 0.16, 3, 2.6, 1.4, 0.9, 0, 0); }
-  stepMoles(dt, play); stepEarth(dt, play);
+  stepMoles(dt, play); stepEarth(dt, play); stepChunks(dt);
   // ---- Staś, the end, camera, light
   { const u = stas.userData, wave = win || (!under && P.carry >= 0) || (play && !under && G.t % 9 < 1.5); u.arms.forEach((a, i) => { const s = i ? 1 : -1, t = wave ? s * (2.5 + Math.sin(G.t * 9 + i) * 0.35) : s * 0.18; a.rotation.z += (t - a.rotation.z) * Math.min(1, dt * 7); });
     u.eyes.scale.y = G.t % 3.7 < 0.12 ? 0.12 : 1; u.head.rotation.x = under ? 0.45 : 0.1; stas.position.y = win ? Math.abs(Math.sin(G.endT * 6)) * 0.14 : 0; stas.rotation.y += ((under ? 0.2 : -0.6) - stas.rotation.y) * Math.min(1, dt * 3); }
