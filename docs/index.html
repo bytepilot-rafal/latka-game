@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  window.BUILD = '20261219-151303';
+  window.BUILD = '20261219-154237';
   if (location.protocol.indexOf('http') === 0) fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
     v = v.trim();
     if (/^[0-9-]+$/.test(v) && v !== window.BUILD && location.search.indexOf('v=' + v) < 0) { try { if (window.LEVEL && LEVEL !== '1') sessionStorage.setItem('latka-level', LEVEL); } catch (e) {} location.replace(location.pathname + '?v=' + v); }
@@ -6776,7 +6776,7 @@ const T = (k, ...a) => { const v = (isTouch && TXT[lang][k + '_t']) || TXT[lang]
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.6);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1100);
@@ -6887,7 +6887,7 @@ function buildWorld() {
       { vec2 gp = vWp.xz * ${HQ ? '34.0' : '22.0'}; vec2 gc = floor(gp); float gh = fract(sin(dot(gc, vec2(127.1, 311.7))) * 43758.5453), gd = length(vViewPosition);
         float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.976, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
         totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * gl * ${HQ ? '3.2' : '1.6'} * uGlint; }`).replace('#include <common>', '#include <common>\nuniform float uGlint;'); sh.uniforms.uGlint = G.glintU; }; G.glintU = { value: 1 }; snowMat.customProgramCacheKey = () => 'snowglint'; }
-  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4;   // wide, soft edges: shadows on snow are never crisp
   const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 34; sc.bottom = -26; sc.near = 1; sc.far = 190; sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.07; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xc4dcff, 0xb8c6dc, 0.55); scene.add(hemi);
   scene.fog = new THREE.FogExp2(0xcfdcec, 0.0042); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.0042;
@@ -7953,7 +7953,7 @@ function buildMine() {
       for (const sx of [-1, 1]) Bu.box(0.05, 0.42, 0.05, sx * 0.44, 0.4, 0.6, 0x55585e);
       const ug = Bu.mesh().geometry;
       for (const o of obs.filter((q) => q.type === 'tub')) { const g = new THREE.Group(); g.add(new THREE.Mesh(ug, worldMat)); for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), redM); l.position.set(sx * 0.44, 0.86, 0.6); g.add(l); } scene.add(g); tubs.push({ o, g }); } }
-    { const rocks = obs.filter((o) => o.type === 'rock'), lampG = new THREE.SphereGeometry(0.085, 8, 6), ml2 = new THREE.InstancedMesh(lampG, redM, rocks.length * 2), plate = new THREE.CircleGeometry(0.34, 3).rotateZ(Math.PI / 2), mp3 = new THREE.InstancedMesh(plate, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.12), side: THREE.DoubleSide }), rocks.length), bang = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.3), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.DoubleSide }), rocks.length), stake = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), wood, rocks.length);
+    { const rocks = obs.filter((o) => o.type === 'rock'), lampG = new THREE.SphereGeometry(0.085, 8, 6), ml2 = new THREE.InstancedMesh(lampG, redM, rocks.length * 2), plate = new THREE.CircleGeometry(0.34, 3).rotateZ(Math.PI / 2), mp3 = new THREE.InstancedMesh(plate, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.72, 0.06), side: THREE.DoubleSide }), rocks.length), bang = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.3), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.DoubleSide }), rocks.length), stake = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), wood, rocks.length);
       rocks.forEach((o, i) => { const hd = Math.atan(dxAt(o.s, o.br)), cs = Math.cos(hd), sn = Math.sin(hd); for (const sd of [-1, 1]) { dummy.position.set(px(o.s, o.br) + sd * 0.95 * cs, py(o.s, o.br) + 0.78, -o.s + sd * 0.95 * sn); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); ml2.setMatrixAt(i * 2 + (sd > 0 ? 1 : 0), dummy.matrix); glow.push({ x: dummy.position.x, y: dummy.position.y + 0.3, z: dummy.position.z, c: [4, 0.7, 0.4], lamp: true }); }
         const sb = o.s - 9, hb = Math.atan(dxAt(sb, o.br)); for (const [mesh, dy, dz] of [[stake, 0.55, 0], [mp3, 1.42, 0.03], [bang, 1.4, 0.04]]) { dummy.position.set(px(sb, o.br) + 1.35 * Math.cos(hb), py(sb, o.br) + dy, -sb + 1.35 * Math.sin(hb) + dz); dummy.rotation.set(0, -hb, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); } });
       for (const m of [ml2, mp3, bang, stake]) { m.frustumCulled = false; scene.add(m); } } for (const g2 of GAPS) for (const e of [g2.s - 0.4, g2.s + g2.len + 0.4]) for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), redM); m.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.5, -e); scene.add(m); const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), wood); st.position.set(px(e, g2.br) + sd * 0.75, py(e, g2.br) + 0.2, -e); scene.add(st); }
@@ -10065,7 +10065,7 @@ const ell = (b, r, sx, sy, sz, x, y, z, col, jit = 0.05) => b.add(new THREE.Icos
 // Whatever comes between the camera and Łatka (a crown, a trunk, a boulder) is dissolved in a tunnel round the line of
 // sight, so the camera can pass through the forest without losing her. Leaves also get a ragged outline, a mottled
 // surface, light glowing through them against the sun and a sway in the wind; bark gets its grain.
-const FADE = '{ vec3 ab = uDog - cameraPosition; float t = clamp(dot(vWp - cameraPosition, ab) / dot(ab, ab), 0.0, 0.85), d = length(vWp - cameraPosition - ab * t), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < (1.0 + n * 1.5) * (1.0 - 0.5 * t)) discard; }';
+const FADE = '{ vec3 ab = uDog - cameraPosition; float t = clamp(dot(vWp - cameraPosition, ab) / dot(ab, ab), 0.0, 0.85), d = length(vWp - cameraPosition - ab * t), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < (1.0 + n * 1.5) * (1.0 - 0.5 * t) || length(vWp - cameraPosition) < 3.6 + n * 3.0) discard; }';   // ...and whatever hangs right in front of the lens
 const SWAY = 'transformed.xz += 0.011 * max(0.0, transformed.y - 1.5) * vec2(sin(uTime * 1.2 + instanceMatrix[3].x * 0.37 + transformed.y * 0.3), cos(uTime * 0.95 + instanceMatrix[3].z * 0.41));';
 function extend(mat, key, { vert = '', first = '', color = '', emis = '' } = {}) {
   const base = mat.onBeforeCompile;
@@ -11372,7 +11372,7 @@ function buildGarden() {
   { const gs = props.filter((o) => o.material.isMeshStandardMaterial && o.material.roughness > 0.5).map((o) => { o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix); g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 3), k = o.material.color; for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); scene.remove(o); o.geometry.dispose(); return g; });
     const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   const trees = []; for (let i = 0; i < 46; i++) { const x = -70 + R() * 140, z = -24 - R() * 60; if (Math.abs(x - 9) < 8 && z > -26) continue; trees.push([x, 0, z, (R() * 3) | 0, 0.8 + R() * 0.5]); } for (const x of [-13, 15.5]) trees.push([x, 0, -6.5, 0, 0.55]);
-  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1);
+  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, color: new THREE.Color(1.05, 1.4, 0.72) }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1.0);   // the sun stands behind them: tinted so the shaded side stays green, not grey
   // grass blades along the edge of the cut and over the near lawn
   { const pos = [], col = [], nor = [], Rg = rng(12); for (let i = 0; i < 9000; i++) { const x = -26 + Rg() * 52, z = 0.75 - Rg() * Rg() * 9, h = 0.1 + Rg() * 0.2, w = 0.02 + Rg() * 0.015, a = Rg() * 6.28, c = Math.cos(a) * w, s = Math.sin(a) * w, k = 0.7 + Rg() * 0.6; pos.push(x - c, 0, z - s, x + c, 0, z + s, x + (Rg() - 0.5) * 0.12, h, z + (Rg() - 0.5) * 0.12); col.push(0.13 * k, 0.3 * k, 0.06 * k, 0.13 * k, 0.3 * k, 0.06 * k, 0.26 * k, 0.5 * k, 0.1 * k); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
@@ -11667,7 +11667,7 @@ function step(dt) {
 // ------------------------------------------------------------------ boot
 async function boot() {
   await new Promise((r) => setTimeout(r, 30)); tex = createTextures(); RU = makeUniforms(); generate();
-  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.006); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.006;
+  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.003); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.003;
   daySky(renderer, scene, new THREE.Vector3(0.3, 0.5, -0.6).normalize(), { gain: 0.4, size: 450, turbidity: 2.6, rayleigh: 2.2 }); scene.environmentIntensity = 0.5;
   sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe2ff, 0x6a5a3a, 0.55); scene.add(hemi); lampGlow = new THREE.PointLight(0xffb060, 0, 7, 1.6); scene.add(lampGlow);
