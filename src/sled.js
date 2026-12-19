@@ -322,10 +322,13 @@ function buildWorld() {
 
 // a small figure in winter clothes; arm: which arm is raised
 function person(jacket, hat, pants = 0x2c3350, sc = 1, arm = 1) {
-  const B = new Builder(jacket & 255); for (const sx of [-1, 1]) { B.box(0.15, 0.5, 0.18, sx * 0.1, 0, 0, pants); B.box(0.17, 0.09, 0.26, sx * 0.1, 0, 0.03, 0x2a2420); }
-  B.cyl(0.19, 0.23, 0.56, 0, 0.5, 0, jacket, 9); B.cyl(0.2, 0.2, 0.09, 0, 1.03, 0, 0xf2f2f2, 9);
-  for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.12, 0.5, 0.13); if (sx === arm) { g.translate(0, 0.25, 0); g.rotateZ(-sx * 0.5); B.add(g, jacket, sx * 0.27, 0.92, 0); B.blob(0.07, sx * 0.53, 1.38, 0, 0xc23b2e); } else { B.add(g, jacket, sx * 0.28, 0.78, 0); B.blob(0.07, sx * 0.28, 0.5, 0, 0xc23b2e); } }
-  B.blob(0.17, 0, 1.24, 0, 0xf0c7a2); B.blob(0.185, 0, 1.33, -0.01, hat, 0.72); B.blob(0.07, 0, 1.5, 0, 0xffffff);
+  const B = new Builder(jacket & 255), cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);       // rounded limbs: padded trousers, a quilted jacket with a hem, mittens, a bobble hat
+  for (const sx of [-1, 1]) { B.add(cap(0.085, 0.34), pants, sx * 0.1, 0.27, 0); B.add(new THREE.SphereGeometry(0.1, 10, 7).scale(0.95, 0.6, 1.45), 0x2a2420, sx * 0.1, 0.06, 0.04, 0, 0.03); }
+  B.add(new THREE.CylinderGeometry(0.185, 0.235, 0.5, 14), jacket, 0, 0.75, 0); B.add(new THREE.SphereGeometry(0.2, 14, 8).scale(1, 0.6, 0.95), jacket, 0, 0.99, 0, 0, 0); B.add(new THREE.TorusGeometry(0.228, 0.03, 6, 16).rotateX(Math.PI / 2), jacket, 0, 0.5, 0, 0, 0);
+  B.add(new THREE.TorusGeometry(0.15, 0.055, 7, 14).rotateX(Math.PI / 2), 0xf2f2f2, 0, 1.08, 0, 0, 0.03);
+  for (const sx of [-1, 1]) { const g = cap(0.068, 0.36); if (sx === arm) { g.translate(0, 0.25, 0); g.rotateZ(-sx * 0.5); B.add(g, jacket, sx * 0.27, 0.92, 0); B.blob(0.078, sx * 0.53, 1.38, 0, 0xc23b2e); } else { g.rotateZ(sx * 0.12); B.add(g, jacket, sx * 0.29, 0.76, 0); B.blob(0.078, sx * 0.32, 0.5, 0, 0xc23b2e); } }
+  B.add(new THREE.SphereGeometry(0.17, 14, 10), 0xf0c7a2, 0, 1.24, 0, 0, 0.03); B.add(new THREE.SphereGeometry(0.185, 14, 8, 0, 6.283, 0, 1.75), hat, 0, 1.27, -0.01, 0, 0.05); B.add(new THREE.TorusGeometry(0.178, 0.028, 6, 16).rotateX(Math.PI / 2), 0xf2f2f2, 0, 1.25, -0.01, 0, 0.03); B.blob(0.07, 0, 1.47, 0, 0xffffff);
+  for (const sx of [-1, 1]) B.add(new THREE.SphereGeometry(0.022, 6, 5), 0x1c1a18, sx * 0.06, 1.24, 0.158, 0, 0); B.add(new THREE.SphereGeometry(0.026, 6, 5), 0xe8a58a, 0, 1.2, 0.168, 0, 0);
   const m = B.mesh(); m.scale.setScalar(sc); return m;
 }
 
