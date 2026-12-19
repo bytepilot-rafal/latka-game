@@ -62,7 +62,7 @@
   #rTrack { position: relative; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #ffd874, #ff9a3c 60%, #d9506a); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45), 0 2px 10px rgba(0, 0, 0, .4); }
   #rTrack i { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--ink); border: 1.5px solid var(--gold); display: grid; place-items: center; font: normal 14px/1 system-ui, sans-serif; transition: left .25s linear; }
   #rDog { left: 0; }
-  #rLabel { margin-top: 13px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+  #rLabel { position: relative; left: 50%; transform: translateX(-50%); width: max-content; max-width: 96vw; margin-top: 13px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
   #rPow { top: calc(84px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); display: flex; gap: 7px; opacity: 0; }
   #rPow span { display: none; position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); border: 1.5px solid var(--gold); place-items: center; overflow: hidden; box-shadow: 0 0 14px rgba(255, 200, 90, .45); }
   #rPow span.on { display: grid; }
