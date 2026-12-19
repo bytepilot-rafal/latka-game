@@ -405,7 +405,7 @@ function buildGarden() {
   { const gs = props.filter((o) => o.material.isMeshStandardMaterial && o.material.roughness > 0.5).map((o) => { o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix); g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 3), k = o.material.color; for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); scene.remove(o); o.geometry.dispose(); return g; });
     const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   const trees = []; for (let i = 0; i < 46; i++) { const x = -70 + R() * 140, z = -24 - R() * 60; if (Math.abs(x - 9) < 8 && z > -26) continue; trees.push([x, 0, z, (R() * 3) | 0, 0.8 + R() * 0.5]); } for (const x of [-13, 15.5]) trees.push([x, 0, -6.5, 0, 0.55]);
-  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1);
+  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, color: new THREE.Color(1.05, 1.4, 0.72) }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1.0);   // the sun stands behind them: tinted so the shaded side stays green, not grey
   // grass blades along the edge of the cut and over the near lawn
   { const pos = [], col = [], nor = [], Rg = rng(12); for (let i = 0; i < 9000; i++) { const x = -26 + Rg() * 52, z = 0.75 - Rg() * Rg() * 9, h = 0.1 + Rg() * 0.2, w = 0.02 + Rg() * 0.015, a = Rg() * 6.28, c = Math.cos(a) * w, s = Math.sin(a) * w, k = 0.7 + Rg() * 0.6; pos.push(x - c, 0, z - s, x + c, 0, z + s, x + (Rg() - 0.5) * 0.12, h, z + (Rg() - 0.5) * 0.12); col.push(0.13 * k, 0.3 * k, 0.06 * k, 0.13 * k, 0.3 * k, 0.06 * k, 0.26 * k, 0.5 * k, 0.1 * k); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
@@ -700,7 +700,7 @@ function step(dt) {
 // ------------------------------------------------------------------ boot
 async function boot() {
   await new Promise((r) => setTimeout(r, 30)); tex = createTextures(); RU = makeUniforms(); generate();
-  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.006); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.006;
+  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.003); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.003;
   daySky(renderer, scene, new THREE.Vector3(0.3, 0.5, -0.6).normalize(), { gain: 0.4, size: 450, turbidity: 2.6, rayleigh: 2.2 }); scene.environmentIntensity = 0.5;
   sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe2ff, 0x6a5a3a, 0.55); scene.add(hemi); lampGlow = new THREE.PointLight(0xffb060, 0, 7, 1.6); scene.add(lampGlow);

@@ -207,7 +207,7 @@ const ell = (b, r, sx, sy, sz, x, y, z, col, jit = 0.05) => b.add(new THREE.Icos
 // Whatever comes between the camera and Łatka (a crown, a trunk, a boulder) is dissolved in a tunnel round the line of
 // sight, so the camera can pass through the forest without losing her. Leaves also get a ragged outline, a mottled
 // surface, light glowing through them against the sun and a sway in the wind; bark gets its grain.
-const FADE = '{ vec3 ab = uDog - cameraPosition; float t = clamp(dot(vWp - cameraPosition, ab) / dot(ab, ab), 0.0, 0.85), d = length(vWp - cameraPosition - ab * t), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < (1.0 + n * 1.5) * (1.0 - 0.5 * t)) discard; }';
+const FADE = '{ vec3 ab = uDog - cameraPosition; float t = clamp(dot(vWp - cameraPosition, ab) / dot(ab, ab), 0.0, 0.85), d = length(vWp - cameraPosition - ab * t), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < (1.0 + n * 1.5) * (1.0 - 0.5 * t) || length(vWp - cameraPosition) < 3.6 + n * 3.0) discard; }';   // ...and whatever hangs right in front of the lens
 const SWAY = 'transformed.xz += 0.011 * max(0.0, transformed.y - 1.5) * vec2(sin(uTime * 1.2 + instanceMatrix[3].x * 0.37 + transformed.y * 0.3), cos(uTime * 0.95 + instanceMatrix[3].z * 0.41));';
 function extend(mat, key, { vert = '', first = '', color = '', emis = '' } = {}) {
   const base = mat.onBeforeCompile;
