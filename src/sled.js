@@ -61,7 +61,7 @@ const T = (k, ...a) => { const v = (isTouch && TXT[lang][k + '_t']) || TXT[lang]
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.6);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1100);
@@ -172,7 +172,7 @@ function buildWorld() {
       { vec2 gp = vWp.xz * ${HQ ? '34.0' : '22.0'}; vec2 gc = floor(gp); float gh = fract(sin(dot(gc, vec2(127.1, 311.7))) * 43758.5453), gd = length(vViewPosition);
         float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.976, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
         totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * gl * ${HQ ? '3.2' : '1.6'} * uGlint; }`).replace('#include <common>', '#include <common>\nuniform float uGlint;'); sh.uniforms.uGlint = G.glintU; }; G.glintU = { value: 1 }; snowMat.customProgramCacheKey = () => 'snowglint'; }
-  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4;   // wide, soft edges: shadows on snow are never crisp
   const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 34; sc.bottom = -26; sc.near = 1; sc.far = 190; sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.07; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xc4dcff, 0xb8c6dc, 0.55); scene.add(hemi);
   scene.fog = new THREE.FogExp2(0xcfdcec, 0.0042); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.0042;
