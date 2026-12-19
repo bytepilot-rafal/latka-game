@@ -208,7 +208,8 @@ function buildLand() {
     ctx.putImageData(im, 0, 0);
     for (const hs of HOUSES) {                                                                      // gardens: a lawn, a hedge, a drive
       const w = (hs.ry ? 33 : 44) * k, dd = (hs.ry ? 44 : 33) * k, ox = hs.ry ? 0 : hs.sd * 12, oz = hs.ry ? hs.sd * 12 : 0, X = cx(hs.x + ox) - w / 2, Y = cx(hs.z + oz) - dd / 2;
-      ctx.fillStyle = ['#6f9a48', '#7ba652', '#688f44', '#86a85a'][(R() * 4) | 0]; ctx.fillRect(X, Y, w, dd); ctx.strokeStyle = '#3d5a2c'; ctx.lineWidth = 1.2; ctx.strokeRect(X, Y, w, dd);
+      ctx.fillStyle = ['#688c47', '#70954d', '#638644', '#779752'][(R() * 4) | 0]; ctx.fillRect(X, Y, w, dd); for (let q = 0; q < 5; q++) { ctx.fillStyle = q % 2 ? 'rgba(52,80,36,0.22)' : 'rgba(150,170,96,0.18)'; ctx.beginPath(); ctx.ellipse(X + R() * w, Y + R() * dd, w * (0.08 + R() * 0.12), dd * (0.08 + R() * 0.12), 0, 0, 6.3); ctx.fill(); }      // mown and unmown patches, a hedge round it
+      ctx.strokeStyle = '#4a6634'; ctx.lineWidth = 0.9; ctx.strokeRect(X, Y, w, dd);
       ctx.fillStyle = '#9a958c'; if (hs.ry) ctx.fillRect(cx(hs.x) + 5 * k, cx(hs.z - hs.sd * 22) - (hs.sd < 0 ? 0 : 18 * k), 3 * k, 18 * k); else ctx.fillRect(cx(hs.x - hs.sd * 22) - (hs.sd < 0 ? 0 : 18 * k), cx(hs.z) + 5 * k, 18 * k, 3 * k);
     }
     ctx.lineJoin = ctx.lineCap = 'round';
@@ -256,9 +257,9 @@ function buildLand() {
   const v3 = new THREE.Vector3(), paint = (g, fn) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = fn(p.getX(i), p.getY(i), p.getZ(i)); c[i * 3] = q[0]; c[i * 3 + 1] = q[1]; c[i * 3 + 2] = q[2]; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
   const blob = (r, x, y, z, sy, s) => {
     let g = mergeVertices(new THREE.IcosahedronGeometry(r, 1).deleteAttribute('uv').deleteAttribute('normal')); const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i); const q = 0.78 + 0.5 * vnoise(v3.x * 0.9 + v3.y * 0.6 + s, v3.z * 0.9 - v3.y * 0.7, s); p.setXYZ(i, v3.x * q, v3.y * q * sy, v3.z * q); }
+    for (let i = 0; i < p.count; i++) { v3.fromBufferAttribute(p, i); const q = 0.66 + 0.74 * vnoise(v3.x * 1.25 + v3.y * 0.8 + s, v3.z * 1.25 - v3.y * 0.9, s); p.setXYZ(i, v3.x * q, v3.y * q * sy, v3.z * q); }      // lumpy, not a ball
     g.computeVertexNormals(); g = g.toNonIndexed(); g.translate(x, y, z);
-    return paint(g, (px, py, pz) => { const q = clamp(0.52 + (py - y) / (r * sy) * 0.42 + (vnoise(px * 1.7 + s, pz * 1.7, 9) - 0.5) * 0.3, 0.25, 1.1); return [q, q, q]; });
+    return paint(g, (px, py, pz) => { const q = clamp(0.46 + (py - y) / (r * sy) * 0.52 + (vnoise(px * 1.7 + s, pz * 1.7, 9) - 0.5) * 0.42, 0.2, 1.15); return [q, q, q]; });      // dark under the crown, light on top, mottled
   };
   const trunk = (r, h) => paint(new THREE.CylinderGeometry(r * 0.7, r, h, 5, 1, true).toNonIndexed().translate(0, h / 2, 0), () => [0.42, 0.3, 0.22]);
   const cone = (r, h, y) => paint(new THREE.ConeGeometry(r, h, 8, 1, true).toNonIndexed().translate(0, y + h / 2, 0), (px, py) => { const q = 0.5 + (py - y) / h * 0.55; return [q, q, q]; });
@@ -376,8 +377,8 @@ function buildClouds() {
   for (let i = 0; i < 46; i++) { const a = R() * 6.28, r = 300 + R() * 2700, big = 0.7 + R() * 0.9; cloud(Math.cos(a) * r, 360 + R() * 190, Math.sin(a) * r, 170 * big, 62 * big, 130 * big, Math.round(15 * big) + 4, 190 * big, 0, 0.9); }
   cloud(STORM.x, 330, STORM.z, 300, 150, 260, 46, 330, 0.8, 0.97);
   if (HQ) {
-    for (let x = -1800; x <= 1800; x += 85) PUFFS.push({ x: x + (R() - 0.5) * 40, y: 5 + R() * 5, z: riverZ(x) + (R() - 0.5) * 50, s: 70 + R() * 60, sh: 0.72, rot: R() * 6.28, a: 0.13 + R() * 0.07, gate: -1 });      // mist lying over the river
-    for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = R() * 120; PUFFS.push({ x: LAKE.x + Math.cos(a) * r, y: 5 + R() * 4, z: LAKE.z + Math.sin(a) * r, s: 80 + R() * 60, sh: 0.74, rot: R() * 6.28, a: 0.12, gate: -1 }); }
+    for (let x = -1800; x <= 1800; x += 85) PUFFS.push({ x: x + (R() - 0.5) * 40, y: 5 + R() * 5, z: riverZ(x) + (R() - 0.5) * 50, s: 70 + R() * 60, sh: 2.72, rot: 0, a: 0.13 + R() * 0.07, gate: -1 });      // mist lying over the river
+    for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = R() * 120; PUFFS.push({ x: LAKE.x + Math.cos(a) * r, y: 5 + R() * 4, z: LAKE.z + Math.sin(a) * r, s: 80 + R() * 60, sh: 2.74, rot: 0, a: 0.12, gate: -1 }); }
     HOUSES.forEach((hs, hi) => { if (hi % 5) return; const gy = groundAt(hs.x, hs.z) + 9; for (let k = 0; k < 6; k++) PUFFS.push({ x: hs.x, y: gy, z: hs.z, s: 4, sh: 0.55, rot: R() * 6.28, a: 0.3, gate: -1, sm: { x: hs.x + 2, y: gy, z: hs.z + 2 }, k: k / 6 }); });                          // chimney smoke
     for (let k = 0; k < 7; k++) PUFFS.push({ x: 0, y: 0, z: 0, s: 6, sh: 0.6, rot: R() * 6.28, a: 0.3, gate: -1, dust: true, k: k / 7 });                                                                               // dust behind the tractor
   }                                 // the thunder cloud
@@ -387,10 +388,11 @@ function buildClouds() {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTex: { value: puff }, uLit: { value: new THREE.Color(3.3, 3.15, 2.9) }, uDark: { value: new THREE.Color(0.75, 0.9, 1.2) }, uFog: { value: FOG.clone().multiplyScalar(1.25) }, uGold: { value: new THREE.Color(3.6, 2.6, 0.9) } },
     transparent: true, depthWrite: false,
-    vertexShader: `attribute vec3 iPos; attribute vec4 iData; varying vec2 vUv; varying float vSh, vA, vD;
-      void main(){ vUv = uv; vSh = iData.y; vA = iData.w; vec4 mv = viewMatrix * vec4(iPos, 1.0); float c = cos(iData.z), s = sin(iData.z); mv.xy += mat2(c, -s, s, c) * position.xy * iData.x; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D uTex; uniform vec3 uLit, uDark, uFog, uGold; varying vec2 vUv; varying float vSh, vA, vD;
-      void main(){ vec4 t = texture2D(uTex, vUv); float gate = step(1.5, vA), a = t.a * min(vA, 1.0) * smoothstep(4.0, 30.0, vD); if (a < 0.004) discard;
+    vertexShader: `attribute vec3 iPos; attribute vec4 iData; varying vec2 vUv; varying float vSh, vA, vD, vM;
+      void main(){ vUv = uv; vM = step(1.5, iData.y); vSh = iData.y - 2.0 * vM;      // a shade of 2 and over marks mist lying on the water: it stays upright and thins out towards its foot, so the ground never cuts it off in a straight line
+        vA = iData.w; vec4 mv = viewMatrix * vec4(iPos, 1.0); float c = cos(iData.z), s = sin(iData.z); mv.xy += mat2(c, -s, s, c) * position.xy * iData.x; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D uTex; uniform vec3 uLit, uDark, uFog, uGold; varying vec2 vUv; varying float vSh, vA, vD, vM;
+      void main(){ vec4 t = texture2D(uTex, vUv); float gate = step(1.5, vA), a = t.a * min(vA, 1.0) * smoothstep(4.0, 30.0, vD) * mix(1.0, smoothstep(0.44, 0.64, vUv.y), vM); if (a < 0.004) discard;
         vec3 col = mix(uDark, uLit, clamp(vSh + (t.r - 0.5) * 0.7, 0.0, 1.0)); col = mix(col, uGold, gate * 0.35);
         col = mix(col, uFog, (1.0 - exp(-vD * vD * 2.2e-8)) * 0.85); gl_FragColor = vec4(col, a * (1.0 - gate * 0.25));
         #include <tonemapping_fragment>

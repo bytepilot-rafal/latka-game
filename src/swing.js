@@ -63,7 +63,7 @@ const TXT = {
 const HUD = ['nTop', 'nAlert'];
 let held = false, easy = false, typed = ''; try { easy = localStorage.getItem('latka_easy11') === '1'; } catch (e) { /* private mode */ }
 function setEasy(v) { easy = v; try { localStorage.setItem('latka_easy11', v ? '1' : '0'); } catch (e) { /* private mode */ } pick(T(v ? 'easyOn' : 'easyOff'), 2.5); if (v) hint(sh.isTouch ? 'h_easy_t' : 'h_easy', false); if (audio.on) audio.chime(v ? 3 : 0); hud(); }
-const sh = makeShell({ cls: 'swing', TXT, hud: HUD, fov: 42, bloom: [0.5, 0.7, 0.85], exposure: 1.0, start: () => startGame(), reset: () => reset(), lang: () => hud(),
+const sh = makeShell({ cls: 'swing', TXT, hud: HUD, fov: 42, bloom: [0.42, 0.7, 1.1], exposure: 1.0, start: () => startGame(), reset: () => reset(), lang: () => hud(),
   key: (c) => { typed = (typed + (c.startsWith('Key') ? c[3].toLowerCase() : '?')).slice(-4); if (typed === 'easy') { typed = ''; setEasy(!easy); } },
   button: (n, d) => { if (n === 'jump') { if (easy) { if (d && !held) { if (P.rope >= 0) { release(); P.autoCd = 0.4; } else press(); } held = d; return; } if (d && !held) press(); if (!d && held) release(); held = d; } else if (n === 'bark' && d && sh.mode === 'play') { sh.audio.bark(); dog.bark(); } } });
 const { $, scene, camera, renderer, audio, T, hint, pick, buzz } = sh;
@@ -198,7 +198,9 @@ function buildWorld() {
   const tm = new THREE.Mesh(mergeGeometries(trunks), woodM); tm.castShadow = true; tm.receiveShadow = true; scene.add(tm);
   // a roof of leaves
   for (let i = 0; i < 262; i++) leaves.push([-25 + R() * 545, 15.5 + R() * 5, -9 + R() * 11, 2.4 + R() * 2.6]);
-  { const lm = new THREE.InstancedMesh(leafBlob(1, 0.75, 3, HQ ? 3 : 2), patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), RU, { cloud: 0.2, cs: 0.01 }), leaves.length), c = new THREE.Color(), o = new THREE.Object3D();
+  { const leafMat = patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), RU, { cloud: 0.2, cs: 0.01, grain: 0.85, gs: 0.55 }), pm = leafMat.onBeforeCompile;      // the crowns are mottled like foliage (the grain is laid on upright, since they are seen from the side)
+    leafMat.onBeforeCompile = (sd) => { pm(sd); sd.fragmentShader = sd.fragmentShader.split('texture2D(uDetail, vWp.xz').join('texture2D(uDetail, (vWp.xy + vWp.zz * 0.37)'); }; leafMat.customProgramCacheKey = () => 'swingleaf';
+    const lm = new THREE.InstancedMesh(leafBlob(1, 0.75, 3, HQ ? 3 : 2), leafMat, leaves.length), c = new THREE.Color(), o = new THREE.Object3D();
     leaves.forEach(([x, y, z, s], i) => { o.position.set(x, y, z); o.rotation.set(R() * 0.6, R() * 6.28, R() * 0.6); o.scale.set(s * 1.3, s * 0.8, s * 1.1); o.updateMatrix(); lm.setMatrixAt(i, o.matrix); lm.setColorAt(i, c.setHSL(0.24 + R() * 0.1, 0.45 + R() * 0.2, 0.2 + R() * 0.16)); }); lm.castShadow = true; lm.frustumCulled = false; scene.add(lm); }
   // hanging vines
   { const vg = []; for (let i = 0; i < 124; i++) { const x = -20 + R() * 535, z = -1.2 - R() * 7, top = 15 + R() * 3, len = 3 + R() * 6; if (z > -2 && anch.some((a) => Math.abs(a.x - x) < 1.2)) continue; vg.push(limb(x, top, z, x + (R() - 0.5) * 0.8, top - len, z, 0.03, 0.015, () => mulC(hexC(0x3f5a22), 0.6 + R() * 0.6), 4)); for (let k = 0; k < 3; k++) vg.push(ball(0.12, 1.4, 0.5, 1, x + (R() - 0.5) * 0.3, top - len * (0.4 + k * 0.25), z, () => hexC(0x5a8a2a), 5, 4)); }
@@ -595,7 +597,7 @@ function step(dt) {
   { const tod = clamp(camera.position.x / END, 0, 1); if (Math.abs(tod - todShown) > 0.003 || G.storm > 0 || G.stormWas) { todShown = tod; const q = Math.min(1, Math.floor(tod * 2)), f = tod * 2 - q, mix3 = (c, a) => c.setHex(a[q]).lerp(C2.setHex(a[q + 1]), f), num = (a) => lerp(a[q], a[q + 1], f);
       skyU.value = tod; mix3(scene.fog.color, [0xa6c2c0, 0x88a688, 0xd89468]); fogUniforms.uFogColor.value.copy(scene.fog.color); scene.fog.density = fogUniforms.uFogDensity.value = num([0.016, 0.013, 0.0075]); mix3(scene.background, [0xb6d0cc, 0x93b190, 0xf2c088]);
       mix3(sun.color, [0xf4f6ff, 0xffe2b0, 0xff8a3a]); sun.intensity = num([1.8, 2.3, 2.9]); mix3(hemi.color, [0xd4ecf4, 0xcfe6c8, 0xf6c888]); mix3(hemi.groundColor, [0x3a4a40, 0x3a4a2a, 0x503a22]); hemi.intensity = num([0.9, 0.75, 0.62]);
-      SUN.set(num([-0.25, -0.35, -0.85]), num([0.75, 0.62, 0.28]), num([0.5, 0.45, 0.42])).normalize(); renderer.toneMappingExposure = num([0.97, 1.0, 1.12]); scene.environmentIntensity = num([0.6, 0.55, 0.45]); G.stormWas = G.storm > 0;
+      SUN.set(num([-0.25, -0.35, -0.85]), num([0.75, 0.62, 0.28]), num([0.5, 0.45, 0.42])).normalize(); renderer.toneMappingExposure = num([0.97, 1.0, 1.02]); scene.environmentIntensity = num([0.6, 0.55, 0.45]); G.stormWas = G.storm > 0;
       if (G.storm > 0) { const s = G.storm, fl = G.flash; sun.intensity *= 1 - 0.72 * s; hemi.intensity = hemi.intensity * (1 - 0.45 * s) + fl * 2.8; scene.fog.color.lerp(C2.setHex(0x3a4648), 0.78 * s); fogUniforms.uFogColor.value.copy(scene.fog.color); scene.fog.density = fogUniforms.uFogDensity.value = scene.fog.density * (1 + 0.8 * s); scene.background.copy(scene.fog.color); renderer.toneMappingExposure *= 1 - 0.16 * s + fl * 0.45; scene.environmentIntensity *= 1 - 0.5 * s; } } }
   skyP.position.x = camera.position.x;
   sun.target.position.set(camera.position.x, 2, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, 50); sun.target.updateMatrixWorld();

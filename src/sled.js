@@ -61,7 +61,7 @@ const T = (k, ...a) => { const v = (isTouch && TXT[lang][k + '_t']) || TXT[lang]
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.6);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1100);
@@ -170,9 +170,9 @@ function buildWorld() {
   // sunlit snow glitters: tiny crystals flash as the view moves over them
   { const prev = snowMat.onBeforeCompile; snowMat.onBeforeCompile = (sh) => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 gp = vWp.xz * ${HQ ? '34.0' : '22.0'}; vec2 gc = floor(gp); float gh = fract(sin(dot(gc, vec2(127.1, 311.7))) * 43758.5453), gd = length(vViewPosition);
-        float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.986, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
+        float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.976, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
         totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * gl * ${HQ ? '3.2' : '1.6'} * uGlint; }`).replace('#include <common>', '#include <common>\nuniform float uGlint;'); sh.uniforms.uGlint = G.glintU; }; G.glintU = { value: 1 }; snowMat.customProgramCacheKey = () => 'snowglint'; }
-  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4;   // wide, soft edges: shadows on snow are never crisp
   const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 34; sc.bottom = -26; sc.near = 1; sc.far = 190; sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.07; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xc4dcff, 0xb8c6dc, 0.55); scene.add(hemi);
   scene.fog = new THREE.FogExp2(0xcfdcec, 0.0042); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.0042;
@@ -197,7 +197,7 @@ function buildWorld() {
     for (let i = 0; i < 60; i++) { c.beginPath(); c.arc(r() * w, r() * h, 60 + r() * 220, r() * 6.28, r() * 6.28 + 0.5 + r()); c.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.12})`; c.lineWidth = 1; c.stroke(); } }, 4, 30);                   // skate marks
   const IW2 = IW * 3.2, IL = S2 - S1 + 30, IS0 = S1 - 12, UVMAP = `vMapUv = vec2((wpI.x - ${(CXI - IW2 / 2).toFixed(2)}) / ${IW2.toFixed(2)} * 4.0, (-wpI.z - ${IS0.toFixed(1)}) / ${IL.toFixed(1)} * 30.0);`;      // the ice texture is laid out in world space, so separate pieces of ice match up
   iceTex.repeat.set(1, 1);
-  const iceM = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.1, metalness: 0, envMapIntensity: 1.5 }); iceM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec4 wpI = modelMatrix * vec4(position, 1.0); ' + UVMAP + ' }'); }; iceM.customProgramCacheKey = () => 'iceworld';
+  const iceM = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.24, metalness: 0, envMapIntensity: 1.5, bumpMap: iceTex, bumpScale: 0.7 });      // rough enough, and uneven enough, that the low sun lies on it as a long broken streak and not as one white blot iceM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec4 wpI = modelMatrix * vec4(position, 1.0); ' + UVMAP + ' }'); }; iceM.customProgramCacheKey = () => 'iceworld';
   for (const [a, b2] of [[IS0, CR0 - 3], [CR1 + 3, S2 + 18]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(IW2, b2 - a).rotateX(-Math.PI / 2), iceM); pl.position.set(CXI, 0, -(a + b2) / 2); pl.receiveShadow = true; scene.add(pl); }
   { // between them the sheet is made of some 900 plates with crooked edges. Each knows its middle and three random numbers; the vertex shader moves it according to how far the break has passed it.
     const NXp = 23, NZp = 40, x0 = CXI - IW2 / 2, sA = CR0 - 3, sB = CR1 + 3, r = rng(57), pts = [], pp = [], cc = [], rr = [], ii = [], TH = 0.34;
@@ -208,7 +208,7 @@ function buildWorld() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(cc, 2)); g.setAttribute('aR', new THREE.Float32BufferAttribute(rr, 3)); g.setIndex(ii);
     const ng = g.toNonIndexed(); ng.computeVertexNormals();                                              // flat faces: crisp broken edges
     G.iceU = { uFront: { value: CR0 - 40 }, uT: { value: 0 } };
-    const pm = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.1, metalness: 0, envMapIntensity: 1.5, side: THREE.DoubleSide });
+    const pm = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.24, metalness: 0, envMapIntensity: 1.5, bumpMap: iceTex, bumpScale: 0.7, side: THREE.DoubleSide });
     pm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, G.iceU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 aC; attribute vec3 aR; uniform float uFront, uT; varying float vSide;
@@ -322,10 +322,13 @@ function buildWorld() {
 
 // a small figure in winter clothes; arm: which arm is raised
 function person(jacket, hat, pants = 0x2c3350, sc = 1, arm = 1) {
-  const B = new Builder(jacket & 255); for (const sx of [-1, 1]) { B.box(0.15, 0.5, 0.18, sx * 0.1, 0, 0, pants); B.box(0.17, 0.09, 0.26, sx * 0.1, 0, 0.03, 0x2a2420); }
-  B.cyl(0.19, 0.23, 0.56, 0, 0.5, 0, jacket, 9); B.cyl(0.2, 0.2, 0.09, 0, 1.03, 0, 0xf2f2f2, 9);
-  for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.12, 0.5, 0.13); if (sx === arm) { g.translate(0, 0.25, 0); g.rotateZ(-sx * 0.5); B.add(g, jacket, sx * 0.27, 0.92, 0); B.blob(0.07, sx * 0.53, 1.38, 0, 0xc23b2e); } else { B.add(g, jacket, sx * 0.28, 0.78, 0); B.blob(0.07, sx * 0.28, 0.5, 0, 0xc23b2e); } }
-  B.blob(0.17, 0, 1.24, 0, 0xf0c7a2); B.blob(0.185, 0, 1.33, -0.01, hat, 0.72); B.blob(0.07, 0, 1.5, 0, 0xffffff);
+  const B = new Builder(jacket & 255), cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);       // rounded limbs: padded trousers, a quilted jacket with a hem, mittens, a bobble hat
+  for (const sx of [-1, 1]) { B.add(cap(0.085, 0.34), pants, sx * 0.1, 0.27, 0); B.add(new THREE.SphereGeometry(0.1, 10, 7).scale(0.95, 0.6, 1.45), 0x2a2420, sx * 0.1, 0.06, 0.04, 0, 0.03); }
+  B.add(new THREE.CylinderGeometry(0.185, 0.235, 0.5, 14), jacket, 0, 0.75, 0); B.add(new THREE.SphereGeometry(0.2, 14, 8).scale(1, 0.6, 0.95), jacket, 0, 0.99, 0, 0, 0); B.add(new THREE.TorusGeometry(0.228, 0.03, 6, 16).rotateX(Math.PI / 2), jacket, 0, 0.5, 0, 0, 0);
+  B.add(new THREE.TorusGeometry(0.15, 0.055, 7, 14).rotateX(Math.PI / 2), 0xf2f2f2, 0, 1.08, 0, 0, 0.03);
+  for (const sx of [-1, 1]) { const g = cap(0.068, 0.36); if (sx === arm) { g.translate(0, 0.25, 0); g.rotateZ(-sx * 0.5); B.add(g, jacket, sx * 0.27, 0.92, 0); B.blob(0.078, sx * 0.53, 1.38, 0, 0xc23b2e); } else { g.rotateZ(sx * 0.12); B.add(g, jacket, sx * 0.29, 0.76, 0); B.blob(0.078, sx * 0.32, 0.5, 0, 0xc23b2e); } }
+  B.add(new THREE.SphereGeometry(0.17, 14, 10), 0xf0c7a2, 0, 1.24, 0, 0, 0.03); B.add(new THREE.SphereGeometry(0.185, 14, 8, 0, 6.283, 0, 1.75), hat, 0, 1.27, -0.01, 0, 0.05); B.add(new THREE.TorusGeometry(0.178, 0.028, 6, 16).rotateX(Math.PI / 2), 0xf2f2f2, 0, 1.25, -0.01, 0, 0.03); B.blob(0.07, 0, 1.47, 0, 0xffffff);
+  for (const sx of [-1, 1]) B.add(new THREE.SphereGeometry(0.022, 6, 5), 0x1c1a18, sx * 0.06, 1.24, 0.158, 0, 0); B.add(new THREE.SphereGeometry(0.026, 6, 5), 0xe8a58a, 0, 1.2, 0.168, 0, 0);
   const m = B.mesh(); m.scale.setScalar(sc); return m;
 }
 

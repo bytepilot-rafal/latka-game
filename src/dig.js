@@ -71,7 +71,7 @@ if (GARDEN) {
     bone: ['The skull with tusks!', 'Ribs!', 'A great leg bone!', 'Tail bones!'], zones: ['Mrs Helena\'s flower beds', 'Red clay', 'The dark deep'], winT: 'Mammoth dug up!', winX: (t, n, m, s, g, f) => `The mammoth stands among the flower beds and Mrs Helena is baking biscuits for Łatka. Time ${t}, biscuits ${n}/${m}, crystals ${g}/6, finds ${f}/3. ${s}` });
 }
 const HUD = ['nTop', 'nAlert'];
-const sh = makeShell({ cls: 'dig', TXT, hud: HUD, fov: 38, bloom: [0.35, 0.6, 0.9], exposure: 1.05, start: () => startGame(), reset: () => reset(), button: (n, d) => { if (n === 'bark' && d) bark(); if (n === 'jump' && d) plank(); }, lang: () => { hud(); if (gardenBtn) showGarden(); } });
+const sh = makeShell({ cls: 'dig', TXT, hud: HUD, fov: 38, bloom: [0.35, 0.6, 1.25], exposure: 1.05, start: () => startGame(), reset: () => reset(), button: (n, d) => { if (n === 'bark' && d) bark(); if (n === 'jump' && d) plank(); }, lang: () => { hud(); if (gardenBtn) showGarden(); } });
 const { $, scene, camera, renderer, audio, T, hint, pick, buzz } = sh;
 
 // ------------------------------------------------------------------ the grid
@@ -396,14 +396,16 @@ function buildGarden() {
   for (let x = -40; x <= 40; x += 0.45) add(new THREE.BoxGeometry(0.3, 1.0 + (R() - 0.5) * 0.08, 0.05), wood, x, 0.5, -9); add(new THREE.BoxGeometry(81, 0.1, 0.07), wood, 0, 0.75, -9.06); add(new THREE.BoxGeometry(81, 0.1, 0.07), wood, 0, 0.3, -9.06);
   add(new THREE.BoxGeometry(9, 4.2, 7), white, 9, 2.1, -17); const roof = add(new THREE.ConeGeometry(7.2, 3.4, 4).rotateY(Math.PI / 4), red, 9, 5.9, -17); roof.scale.set(1, 1, 0.8);
   add(new THREE.BoxGeometry(1.1, 2.1, 0.1), wood, 7.5, 1.05, -13.45); for (const x of [10, 12]) add(new THREE.BoxGeometry(1.2, 1.2, 0.1), new THREE.MeshStandardMaterial({ color: 0x9fd0e8, roughness: 0.2 }), x, 2.4, -13.45);
+  add(new THREE.BoxGeometry(1.4, 2.3, 0.06), red, 7.5, 1.1, -13.48); add(new THREE.BoxGeometry(1.7, 0.16, 0.6), white, 7.5, 0.08, -13.2); add(new THREE.BoxGeometry(0.75, 1.7, 0.75), red, 11.4, 6.0, -17.8); add(new THREE.BoxGeometry(0.9, 0.14, 0.9), white, 11.4, 6.9, -17.8);      // a door frame and a step, a chimney
+  for (const x of [10, 12]) { add(new THREE.BoxGeometry(1.46, 1.46, 0.06), wood, x, 2.4, -13.48); add(new THREE.BoxGeometry(0.07, 1.2, 0.14), wood, x, 2.4, -13.44); add(new THREE.BoxGeometry(1.2, 0.07, 0.14), wood, x, 2.4, -13.44); add(new THREE.BoxGeometry(1.6, 0.1, 0.22), white, x, 1.72, -13.4); }      // window frames, glazing bars, sills
   // kennel, a vegetable bed, flowers
-  add(new THREE.BoxGeometry(1.5, 1.1, 1.4), red, 4.6, 0.55, -3.2); add(new THREE.ConeGeometry(1.25, 0.8, 4).rotateY(Math.PI / 4), wood, 4.6, 1.5, -3.2); add(new THREE.CircleGeometry(0.33, 16), new THREE.MeshBasicMaterial({ color: 0x120c08 }), 4.6, 0.45, -2.49);
+  add(new THREE.BoxGeometry(1.5, 1.1, 1.4), red, 6.9, 0.55, -3.6); add(new THREE.ConeGeometry(1.25, 0.8, 4).rotateY(Math.PI / 4), wood, 6.9, 1.5, -3.6); add(new THREE.CircleGeometry(0.33, 16), new THREE.MeshBasicMaterial({ color: 0x120c08 }), 6.9, 0.45, -2.89);
   for (let i = 0; i < 46; i++) { const x = -18 + R() * 36, z = -1.4 - R() * 6.5; if (Math.abs(x + 5) < 3.6 && z < -1.6 && z > -3.8) continue; const c = [0xf2d43a, 0xe86a8a, 0xffffff, 0xd84a3a, 0x8a6ad8][(R() * 5) | 0]; add(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0x3f7a2a }), x, 0.15, z); add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }), x, 0.32, z); }
   // the pickets, the house, the kennel and the flowers were some 280 meshes of their own: baked into one, coloured by vertex
   { const gs = props.filter((o) => o.material.isMeshStandardMaterial && o.material.roughness > 0.5).map((o) => { o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix); g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new Float32Array(n * 3), k = o.material.color; for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); scene.remove(o); o.geometry.dispose(); return g; });
     const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   const trees = []; for (let i = 0; i < 46; i++) { const x = -70 + R() * 140, z = -24 - R() * 60; if (Math.abs(x - 9) < 8 && z > -26) continue; trees.push([x, 0, z, (R() * 3) | 0, 0.8 + R() * 0.5]); } for (const x of [-13, 15.5]) trees.push([x, 0, -6.5, 0, 0.55]);
-  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1);
+  plantTrees(scene, trees, patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, color: new THREE.Color(1.05, 1.4, 0.72) }), RU, { cloud: 0.3, cs: 0.006 }), rng(7), 1.0);   // the sun stands behind them: tinted so the shaded side stays green, not grey
   // grass blades along the edge of the cut and over the near lawn
   { const pos = [], col = [], nor = [], Rg = rng(12); for (let i = 0; i < 9000; i++) { const x = -26 + Rg() * 52, z = 0.75 - Rg() * Rg() * 9, h = 0.1 + Rg() * 0.2, w = 0.02 + Rg() * 0.015, a = Rg() * 6.28, c = Math.cos(a) * w, s = Math.sin(a) * w, k = 0.7 + Rg() * 0.6; pos.push(x - c, 0, z - s, x + c, 0, z + s, x + (Rg() - 0.5) * 0.12, h, z + (Rg() - 0.5) * 0.12); col.push(0.13 * k, 0.3 * k, 0.06 * k, 0.13 * k, 0.3 * k, 0.06 * k, 0.26 * k, 0.5 * k, 0.1 * k); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
@@ -698,7 +700,7 @@ function step(dt) {
 // ------------------------------------------------------------------ boot
 async function boot() {
   await new Promise((r) => setTimeout(r, 30)); tex = createTextures(); RU = makeUniforms(); generate();
-  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.006); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.006;
+  scene.fog = new THREE.FogExp2(0xa9c6e6, 0.003); fogUniforms.uFogColor.value.copy(scene.fog.color); fogUniforms.uFogDensity.value = 0.003;
   daySky(renderer, scene, new THREE.Vector3(0.3, 0.5, -0.6).normalize(), { gain: 0.4, size: 450, turbidity: 2.6, rayleigh: 2.2 }); scene.environmentIntensity = 0.5;
   sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xcfe2ff, 0x6a5a3a, 0.55); scene.add(hemi); lampGlow = new THREE.PointLight(0xffb060, 0, 7, 1.6); scene.add(lampGlow);
