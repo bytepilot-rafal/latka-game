@@ -317,7 +317,7 @@ function buildWorld() {
   for (let i = 0; i < 4200; i++) {
     const x = -140 + R() * 280, z = -150 + R() * 262, F = forest(x, z), far = Math.abs(x) > 97 || z < -103 || (z > 71 && Math.abs(x) > 17), grove = Math.hypot(x + 52, z - 24) < 13, q = R(), kind = R(), sc = 0.55 + R() * 0.45;
     if (q > (far ? 0.6 : F > 0.5 ? 0.42 : grove ? 0.3 : 0.012) || Math.abs(z - sZ(x)) < 6.5 || Math.hypot(x, z - 84) < 21 || !clear(x, z) || z > 108) continue;
-    (far ? TREES : NEAR).push([x, H(x, z), z, F > 0.5 || far ? (kind < 0.45 ? 1 : kind < 0.8 ? 2 : 0) : grove && kind < 0.85 ? 3 : 0, sc]); if (!far) circles.push({ x, z, r: 0.42 * sc });
+    const kd = F > 0.5 || far ? (kind < 0.45 ? 1 : kind < 0.8 ? 2 : 0) : grove && kind < 0.85 ? 3 : 0; (far ? TREES : NEAR).push([x, H(x, z), z, kd, sc]); if (!far) circles.push({ x, z, r: 0.42 * sc, cam: kd === 1 ? 2.8 * sc : 1.1 });      // cam: how far the camera keeps from it (a spruce has boughs down to her height)
   }
   { const tm = extend(patchMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), RU, { cloud: 0.3, cs: 0.006 }), 'scentfar'), cut = (low) => plantTrees(scene, TREES, tm, rng(77), 1, low).flatMap((m) => chunk(m, 48));
     const hi = cut(false), lo = cut(true); hi.forEach((m, i) => { lo[i].visible = false; farLod.push([m, lo[i], m.boundingSphere.center.x, m.boundingSphere.center.z, 95]); }); }   // the same trees twice: whole ones near, plainer ones beyond 95 m
@@ -335,6 +335,12 @@ function buildWorld() {
       else if (q < 0.76 && clear(x, z)) { for (let k = 0; k < 4; k++) b.add(leafBlob(0.6 + R() * 0.3, 0.8, i + k, 1), k % 2 ? 0x356b33 : 0x40783a, x + (R() - 0.5) * 1.3, y + 0.5, z + (R() - 0.5) * 1.3, R() * 3, 0.12); circles.push({ x, z, r: 0.9 }); }
     }
   }
+  { const Q = rng(555), FC = [0xf4d44a, 0xf2f2f2, 0xe85d8f, 0xc77dff, 0xff9a3c, 0x7fb4ff];       // drifts of one kind of flower on the meadow; more ferns and mossy hummocks under the trees
+    for (let i = 0; i < (HQ ? 520 : 220); i++) {
+      const x = -95 + Q() * 190, z = -100 + Q() * 168, F = forest(x, z), d = Math.abs(z - sZ(x)); if (d < 4.5 || Math.hypot(x, z - 84) < 16) continue;
+      if (F < 0.1) { const c = FC[i % 6], n = 5 + (Q() * 8 | 0), sp = 0.8 + Q() * 1.6; for (let k = 0; k < n; k++) { const fx = x + (Q() - 0.5) * 2 * sp, fz = z + (Q() - 0.5) * 2 * sp; b.add(new THREE.IcosahedronGeometry(0.055 + Q() * 0.04, 0), c, fx, H(fx, fz) + 0.2 + Q() * 0.16, fz, 0, 0.1); } }
+      else if (F > 0.5 && clear(x, z)) { const y = H(x, z); if (Q() < 0.6) b.add(fernGeo(0.6 + Q() * 0.7, 2000 + i), Q() < 0.5 ? 0x2a5a22 : 0x3a6a26, x, y + 0.02, z, Q() * 6, 0.15); else { const s = 0.5 + Q() * 0.8; b.add(new THREE.SphereGeometry(s, 9, 5, 0, 6.283, 0, 1.5).scale(1, 0.32, 0.8), Q() < 0.5 ? 0x3d5a22 : 0x4a6426, x, y - 0.03, z, Q() * 3, 0.1); } }
+    } }
   rock(2.7, 91, 36, H(36, -35) + 0.6, -35, 1.3, 0.85); rock(1.5, 92, 38.6, H(38.6, -33) + 0.35, -33, 1, 0.85); circles.push({ x: 36, z: -35, r: 3.1 }, { x: 38.6, z: -33, r: 1.6 });   // the big rock Staś walked round
   for (let k = 0; k < 9; k++) { const x = 2.3 + k * 0.42 + (r() - 0.5) * 0.25, z = lerp(17.0, 9.4, k / 8), rad = 0.66 + r() * 0.12, top = WATER_Y + 0.12 + r() * 0.05; rock(rad, 30 + k, x, top - rad * 0.3, z, 1.08, 0.34); STONES.push({ x, z, r: rad * 0.98, top }); }           // stepping stones: flat-topped, close enough to walk across dry
   for (let i = 0; i < 70 * 23; i++) R();   // (the old box reeds drew these; the bank plants are grown in buildExtras)
@@ -765,7 +771,7 @@ function step(dt) {
   if (play) { G.time += dt; if (G.time > TIME - 70 && !G.rained) { G.rained = true; hint('h_rain', false); } if (G.time >= TIME) { G.mode = 'lose'; G.endT = 0; G.sniffOn = false; if (audio.on) audio.night(); } }
   const cl = sm(0.15, 1, G.time / TIME), deep = sm(-45, -85, P.z), fogD = lerp(0.0055, 0.014, cl) + deep * 0.008 + G.sniff * 0.004;
   scene.fog.density = fogD; fogUniforms.uFogDensity.value = fogD; scene.fog.color.setRGB(lerp(0.66, 0.4, cl), lerp(0.76, 0.43, cl), lerp(0.88, 0.47, cl)).multiplyScalar(1 - G.sniff * 0.62); fogUniforms.uFogColor.value.copy(scene.fog.color);
-  sun.intensity = lerp(2.7, 0.35, cl); hemi.intensity = lerp(0.3, 0.5, cl); renderer.toneMappingExposure = lerp(1.05, 0.8, cl); scene.environmentIntensity = lerp(0.45, 0.3, cl); overcast.material.opacity = Math.max(cl * 0.96, G.sniff * 0.9); overcast.material.color.copy(scene.fog.color);
+  sun.intensity = lerp(2.7, 0.35, cl); hemi.intensity = lerp(0.46, 0.5, cl); renderer.toneMappingExposure = lerp(1.05, 0.8, cl); scene.environmentIntensity = lerp(0.45, 0.3, cl); overcast.material.opacity = Math.max(cl * 0.96, G.sniff * 0.9); overcast.material.color.copy(scene.fog.color);
   uLit.value = (1 - cl) * (1 - G.sniff); uDog.value.set(P.x, P.y + 0.55, P.z); shafts.material.uniforms.uK.value = (1 - cl) * (1 - cl) * (1 - G.sniff); shafts.visible = shafts.material.uniforms.uK.value > 0.01; clouds.position.copy(camera.position); clouds.material.uniforms.uCover.value = lerp(0.36, 1, cl); clouds.material.uniforms.uDim.value = lerp(0.8, 0.42, cl) * (1 - G.sniff * 0.75);
   if (deep > 0.1 && Math.random() < dt * 7 * deep) { const x = P.x + (Math.random() - 0.5) * 44, z = P.z + (Math.random() - 0.5) * 44; pAlpha.spawn(x, H(x, z) + 0.5, z, wind.x * 0.3, 0.03, wind.z * 0.3, 8, 3.5, 7, 0.75, 0.8, 0.86, 0.09 * (1 - G.sniff), 0, 0); }       // mist drifting over the ground in the hollow
   const rain = sm(TIME - 70, TIME, G.time) * (G.mode === 'title' ? 0 : 1);
@@ -781,7 +787,8 @@ function step(dt) {
   if (G.mode === 'title') { tmpV.set(P.x + 2.2, P.y + 1.3, P.z - 5.2); look.set(P.x - 0.7, P.y + 0.85, P.z); }
   else if (win) { const a = Math.sin(G.endT * 0.45) * 0.7, cx = (P.x + STAS.x) / 2, cz = (P.z + STAS.z) / 2; tmpV.set(cx + Math.sin(a) * 4.6, P.y + 1.7, cz + Math.cos(a) * 4.6); look.lerp(new THREE.Vector3(cx, P.y + 0.9, cz), Math.min(1, dt * 4)); }
   else { const tall = camera.aspect < 1 ? 1.5 : 0, D = lerp(7 + tall, 5.4 + tall, G.sniff), ht = lerp(3 + tall * 0.8, 2.5 + tall * 0.8, G.sniff); tmpV.set(P.x - fx * D, P.y + ht, P.z - fz * D); look.lerp(new THREE.Vector3(P.x + fx * 1.5, P.y + 0.7, P.z + fz * 1.5), Math.min(1, dt * 8)); }
-  tmpV.y = Math.max(tmpV.y, H(tmpV.x, tmpV.z) + 0.8, WATER_Y + 0.8); camera.position.lerp(tmpV, Math.min(1, dt * (G.mode === 'title' ? 2 : 6))); camera.lookAt(look);
+  const clearOf = (v) => { for (const c of circles) { const rad = c.cam || c.r + 0.8, dx = v.x - c.x, dz = v.z - c.z, d2 = dx * dx + dz * dz; if (d2 < rad * rad && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rad - d) / d; v.x += dx * k; v.z += dz * k; } } };      // the camera goes round trunks, boughs and boulders, never through them
+  clearOf(tmpV); tmpV.y = Math.max(tmpV.y, H(tmpV.x, tmpV.z) + 0.8, WATER_Y + 0.8); camera.position.lerp(tmpV, Math.min(1, dt * (G.mode === 'title' ? 2 : 6))); clearOf(camera.position); camera.lookAt(look);
   sun.target.position.set(P.x, P.y, P.z); sun.position.copy(sun.target.position).addScaledVector(SUN, 70); sun.target.updateMatrixWorld(); overcast.position.copy(camera.position);
   // ---- place names, endings, HUD, sound
   if (play) { const z = P.z < -52 && P.x < 6 ? 2 : forest(P.x, P.z) > 0.8 ? 1 : P.z < 66 ? 0 : -1; if (z > G.zone) { G.zone = z; place(T('zoneK'), T('zones')[z]); } }
