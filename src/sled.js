@@ -170,7 +170,7 @@ function buildWorld() {
   // sunlit snow glitters: tiny crystals flash as the view moves over them
   { const prev = snowMat.onBeforeCompile; snowMat.onBeforeCompile = (sh) => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 gp = vWp.xz * ${HQ ? '34.0' : '22.0'}; vec2 gc = floor(gp); float gh = fract(sin(dot(gc, vec2(127.1, 311.7))) * 43758.5453), gd = length(vViewPosition);
-        float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.986, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
+        float tw = fract(gh * 37.0 + dot(normalize(vViewPosition).xy, vec2(3.1, 2.3)) * 2.5 + vWp.y * 0.6); float gl = step(0.976, gh) * smoothstep(0.75, 1.0, tw) * smoothstep(0.42, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(14.0, 46.0, gd));
         totalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * gl * ${HQ ? '3.2' : '1.6'} * uGlint; }`).replace('#include <common>', '#include <common>\nuniform float uGlint;'); sh.uniforms.uGlint = G.glintU; }; G.glintU = { value: 1 }; snowMat.customProgramCacheKey = () => 'snowglint'; }
   sun = new THREE.DirectionalLight(0xffe6c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 34; sc.bottom = -26; sc.near = 1; sc.far = 190; sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.07; scene.add(sun, sun.target);
@@ -197,7 +197,7 @@ function buildWorld() {
     for (let i = 0; i < 60; i++) { c.beginPath(); c.arc(r() * w, r() * h, 60 + r() * 220, r() * 6.28, r() * 6.28 + 0.5 + r()); c.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.12})`; c.lineWidth = 1; c.stroke(); } }, 4, 30);                   // skate marks
   const IW2 = IW * 3.2, IL = S2 - S1 + 30, IS0 = S1 - 12, UVMAP = `vMapUv = vec2((wpI.x - ${(CXI - IW2 / 2).toFixed(2)}) / ${IW2.toFixed(2)} * 4.0, (-wpI.z - ${IS0.toFixed(1)}) / ${IL.toFixed(1)} * 30.0);`;      // the ice texture is laid out in world space, so separate pieces of ice match up
   iceTex.repeat.set(1, 1);
-  const iceM = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.1, metalness: 0, envMapIntensity: 1.5 }); iceM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec4 wpI = modelMatrix * vec4(position, 1.0); ' + UVMAP + ' }'); }; iceM.customProgramCacheKey = () => 'iceworld';
+  const iceM = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.24, metalness: 0, envMapIntensity: 1.5, bumpMap: iceTex, bumpScale: 0.7 });      // rough enough, and uneven enough, that the low sun lies on it as a long broken streak and not as one white blot iceM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec4 wpI = modelMatrix * vec4(position, 1.0); ' + UVMAP + ' }'); }; iceM.customProgramCacheKey = () => 'iceworld';
   for (const [a, b2] of [[IS0, CR0 - 3], [CR1 + 3, S2 + 18]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(IW2, b2 - a).rotateX(-Math.PI / 2), iceM); pl.position.set(CXI, 0, -(a + b2) / 2); pl.receiveShadow = true; scene.add(pl); }
   { // between them the sheet is made of some 900 plates with crooked edges. Each knows its middle and three random numbers; the vertex shader moves it according to how far the break has passed it.
     const NXp = 23, NZp = 40, x0 = CXI - IW2 / 2, sA = CR0 - 3, sB = CR1 + 3, r = rng(57), pts = [], pp = [], cc = [], rr = [], ii = [], TH = 0.34;
@@ -208,7 +208,7 @@ function buildWorld() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(cc, 2)); g.setAttribute('aR', new THREE.Float32BufferAttribute(rr, 3)); g.setIndex(ii);
     const ng = g.toNonIndexed(); ng.computeVertexNormals();                                              // flat faces: crisp broken edges
     G.iceU = { uFront: { value: CR0 - 40 }, uT: { value: 0 } };
-    const pm = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.1, metalness: 0, envMapIntensity: 1.5, side: THREE.DoubleSide });
+    const pm = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.24, metalness: 0, envMapIntensity: 1.5, bumpMap: iceTex, bumpScale: 0.7, side: THREE.DoubleSide });
     pm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, G.iceU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 aC; attribute vec3 aR; uniform float uFront, uT; varying float vSide;
