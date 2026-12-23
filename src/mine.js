@@ -72,7 +72,9 @@ if (HQ) {                                                    // lanterns, crysta
 }
 let pieces = [];
 // what the dust of the mine has swallowed (less than a thousandth shows through) is not drawn; nor is the sun's shadow while there is no sun
-const draw = () => { if (scene.fog) hideFar(pieces, camera, 2.7 / scene.fog.density); if (sun) sun.shadow.autoUpdate = sun.intensity > 0.01; if (composer) composer.render(); else renderer.render(scene, camera); };
+// Far stretches of tunnel are not drawn, but never so near that a hole shows: at least 130 m, the whole cavern from 140 m before its mouth, and
+// everything on the way out. The daylight sky hangs only over the last stretch, so nothing bright can show through where rock is not drawn.
+const draw = () => { if (scene.fog) { const out = G.s > END - 260, cave = CAV.some((c) => G.s > c.a - 140 && G.s < c.b + 30); hideFar(pieces, camera, Math.max(2.7 / scene.fog.density, out ? 450 : cave ? 280 : 130)); if (sky) sky.visible = out; } if (sun) sun.shadow.autoUpdate = sun.intensity > 0.01; if (composer) composer.render(); else renderer.render(scene, camera); };
 function resize() { const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(pixelRatio); composer.setSize(w, h); } }
 window.addEventListener('resize', resize); resize();
 
